@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0e12">
+<meta name="description" content="Simulador de cardiomonitor prehospitalario: ritmos, ECG de 12 derivaciones, casos clínicos y reportes en PDF.">
+<meta name="apple-mobile-web-app-title" content="CardioMonitor">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>CardioMonitor PH-12 v1.0 · Simulador prehospitalario</title>
+<style>
+:root[data-theme=dark]{--body:#0b0e12;--bezel:#1b2027;--screen:#000;--grid:rgba(60,255,120,.09);--grid2:rgba(60,255,120,.18);--ecg:#39ff6a;--spo2:#4de1ff;--co2:#ffe94d;--nibp:#f2f2f2;--rr:#ffffff;--panel:#141920;--line:#2a323c;--text:#d6dde4;--mut:#8593a3;--accent:#2f81f7;--red:#ff3b3b;--yel:#ffd21f}
+:root[data-theme=light]{--body:#dfe5ea;--bezel:#c5ced6;--screen:#f6f8f3;--grid:rgba(0,90,30,.10);--grid2:rgba(0,90,30,.22);--ecg:#067a2a;--spo2:#0069a8;--co2:#9a7400;--nibp:#1a2330;--rr:#1a2330;--panel:#eef2f5;--line:#b4bfca;--text:#1a2330;--mut:#566474;--accent:#1560d4;--red:#d41a1a;--yel:#b88a00}
+*{box-sizing:border-box}
+body{margin:0;background:var(--body);color:var(--text);font:14px/1.4 system-ui,Segoe UI,Roboto,sans-serif}
+.wrap{max-width:1280px;margin:0 auto;padding:12px;display:grid;gap:12px}
+.device{background:var(--bezel);border-radius:18px;padding:12px;box-shadow:0 8px 30px rgba(0,0,0,.35)}
+.top{display:flex;gap:12px;align-items:center;background:var(--screen);color:var(--nibp);border-radius:8px 8px 0 0;padding:6px 12px;font:12px ui-monospace,Consolas,monospace;border-bottom:1px solid var(--line)}
+.top b{letter-spacing:.1em}.sp{flex:1}
+#alarm{flex:2;text-align:center;font-weight:700;padding:2px 8px;border-radius:4px;min-height:20px}
+#alarm.red{background:var(--red);color:#fff;animation:bl .6s steps(2) infinite}
+#alarm.yel{background:var(--yel);color:#000;animation:bl 1s steps(2) infinite}
+@keyframes bl{50%{opacity:.35}}
+.screen{display:grid;grid-template-columns:1fr 250px;background:var(--screen);border-radius:0 0 8px 8px;min-height:430px}
+.traces{position:relative;background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:20px 20px;border-right:1px solid var(--line)}
+.tr{position:relative;border-bottom:1px solid var(--line)}
+.tr canvas{width:100%;height:100%;display:block}
+.tr .lb{position:absolute;left:8px;top:4px;font:700 12px ui-monospace,monospace}
+#t1{height:clamp(200px,34svh,320px);color:var(--ecg)}#t2{height:clamp(80px,14svh,120px);color:var(--spo2)}#t3{height:clamp(80px,14svh,120px);color:var(--co2)}
+.vit{display:grid;grid-template-rows:1.4fr 1fr 1fr 1fr;font-family:ui-monospace,Consolas,monospace}
+.vit>div{padding:6px 12px;border-bottom:1px solid var(--line);position:relative}
+.vit small{font-size:11px;font-weight:700}.vit .n{font-size:58px;line-height:1;font-weight:700}
+.vit .m{font-size:34px;line-height:1.1;font-weight:700}.vit .u{font-size:11px;opacity:.75;position:absolute;right:10px;top:8px;text-align:right}
+.r2{display:grid;grid-template-columns:1fr 1fr;padding:0!important}.r2>div{padding:6px 12px;position:relative}
+.r2>div:first-child{border-right:1px solid var(--line)}
+.panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
+.card h3{margin:0 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
+label{display:block;font-size:12px;color:var(--mut);margin:8px 0 2px}label span{float:right;color:var(--text);font-weight:600}
+select,input[type=range],button{width:100%}
+select,button{background:var(--bezel);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:7px;font:inherit;cursor:pointer}
+button:hover{border-color:var(--accent)}button.p{background:var(--accent);border-color:var(--accent);color:#fff}button.d{background:var(--red);border-color:var(--red);color:#fff}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+dl{margin:0;display:grid;grid-template-columns:110px 1fr;gap:4px 8px}dt{color:var(--mut)}dd{margin:0;font-weight:600}
+.pill{display:inline-block;padding:2px 8px;border-radius:99px;background:var(--accent);color:#fff;font-size:11px}
+#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#000c;color:#fff;padding:8px 16px;border-radius:8px;display:none;z-index:9}
+.opt{margin-top:6px;text-align:left}.ok{background:#1a8f3c!important;color:#fff}.bad{background:#c22!important;color:#fff}
+.note{font-size:11px;color:var(--mut);margin-top:8px}
+@media(max-width:800px){.screen{grid-template-columns:1fr}.traces{border-right:0}.vit{grid-template-columns:1fr 1fr;grid-template-rows:auto}.vit .n{font-size:44px}}
+.ov{position:fixed;inset:0;background:#000b;display:none;align-items:center;justify-content:center;z-index:20;padding:12px}
+.ov.on{display:flex}.ovb{background:var(--panel);border-radius:12px;padding:12px;max-width:1100px;width:100%;max-height:96vh;overflow:auto}
+.ovb canvas{width:100%;border-radius:6px;display:block;background:#fff}.ovb .bar{display:flex;gap:8px;margin-top:8px;align-items:center;flex-wrap:wrap}.ovb .bar button,.ovb .bar select{width:auto}
+.top button{width:auto;padding:2px 8px;background:transparent;color:inherit;border:1px solid var(--line)}#vol{width:70px}
+.exw{position:fixed;right:16px;top:80px;width:400px;height:70vh;min-width:280px;max-width:calc(100vw - 24px);display:none;flex-direction:column;background:var(--panel);border:1px solid var(--accent);border-radius:12px;box-shadow:0 10px 40px rgba(0,0,0,.5);z-index:15;resize:both;overflow:hidden}
+.exw.on{display:flex}.exh{cursor:move;padding:8px 12px;display:flex;gap:6px;align-items:center;font-weight:700;border-bottom:1px solid var(--line);user-select:none;touch-action:none}.exh span{flex:1}.exh button{width:auto;padding:2px 8px}
+.tabs{display:flex;gap:4px;padding:6px 8px;border-bottom:1px solid var(--line);flex-wrap:wrap}.tabs button{width:auto;padding:4px 8px;font-size:12px}.tabs button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.exb{overflow:auto;padding:12px;font-size:13px;flex:1}.exb h3{margin:0 0 6px;font-size:16px}.exb h4{margin:12px 0 4px;color:var(--accent);font-size:13px}.exb ul{margin:4px 0;padding-left:18px}.exb p{margin:4px 0}.exb .warn{border-left:3px solid var(--yel);padding:4px 8px;background:rgba(255,200,0,.1);margin-top:8px}
+.case-card{border:1px solid var(--line);border-radius:8px;padding:8px;margin-bottom:8px;cursor:pointer}.case-card:hover{border-color:var(--accent)}
+.nar{background:rgba(47,129,247,.12);border-left:3px solid var(--accent);padding:6px 8px;margin:6px 0;border-radius:4px}
+.fbg,.fbr{padding:6px 8px;border-radius:6px;margin-top:8px}.fbg{background:rgba(26,143,60,.25)}.fbr{background:rgba(204,34,34,.22)}
+.exb .opt{display:block;width:100%}.exb button.opt:disabled{opacity:.7;cursor:default}.crow{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.crow button{width:auto;padding:4px 10px;font-size:12px}
+.wrap{max-width:1440px}
+.appbar{display:flex;align-items:center;gap:10px;padding:2px 4px}.logo{font-weight:800;font-size:19px}
+.ver{font-size:11px;font-weight:700;background:var(--accent);color:#fff;border-radius:99px;padding:1px 8px;margin-left:8px;vertical-align:middle}
+.appbar select,.appbar button{width:auto}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 390px;gap:12px;align-items:start}.main{display:grid;gap:10px;min-width:0}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px}
+.tg{display:flex;gap:6px;padding-right:8px;margin-right:2px;border-right:1px solid var(--line)}.tg:last-child{border:0;margin-left:auto;padding:0}
+.toolbar button{width:auto;white-space:nowrap}
+.dock{position:sticky;top:8px;max-height:calc(100vh - 16px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px}
+.dtabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:8px}.dtabs button{padding:7px 2px;font-size:12px}.dtabs button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.dock .panels{display:block}.dpanes .card{display:none;border:0;padding:4px;background:transparent}.dpanes .card.on{display:block}
+.g2 button:only-child{grid-column:1/-1}
+.foot{text-align:center;color:var(--mut);font-size:12px;padding:4px 0 12px}
+.guide ol{padding-left:20px;margin:8px 0}.guide li{margin:6px 0}kbd{background:var(--bezel);border:1px solid var(--line);border-radius:4px;padding:0 5px;font-size:12px}
+@media(max-width:1000px){.layout{grid-template-columns:1fr}.dock{position:static;max-height:none}.tg:last-child{margin-left:0}}
+html{-webkit-text-size-adjust:100%}button,select,input{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+input[type=range]{accent-color:var(--accent)}.rot{display:none}
+.device:fullscreen{display:flex;flex-direction:column;border-radius:0;height:100%;padding:6px;background:var(--bezel)}
+.device:fullscreen .screen{flex:1;min-height:0}.device:fullscreen .traces{display:flex;flex-direction:column;min-height:0}
+.device:fullscreen .tr{height:auto!important;flex:1;min-height:0}.device:fullscreen #t1{flex:3}
+.device:fullscreen .tr canvas{position:absolute;inset:0}.device:fullscreen .vit>div{min-height:0}
+@media(min-width:1001px) and (max-width:1200px){.layout{grid-template-columns:minmax(0,1fr) 340px}.screen{grid-template-columns:1fr 210px}.vit .n{font-size:48px}}
+@media(max-width:1000px){
+ select,input,button{font-size:16px}select,button{min-height:44px}input[type=range]{height:30px}
+ .screen{grid-template-columns:minmax(0,1fr) 220px}.traces{border-right:1px solid var(--line)}
+ .vit{grid-template-columns:1fr;grid-template-rows:1.4fr 1fr 1fr 1fr}.vit .n{font-size:50px}.vit .m{font-size:32px}
+ .tg{border:0;padding:0}.dtabs button{font-size:13px}
+ .ovb{padding:10px}.ovb canvas{min-width:860px}.rot{display:block}
+ .tr .lb{font-size:11px}
+}
+@media(max-width:700px){
+ body{padding-bottom:calc(84px + env(safe-area-inset-bottom))}.wrap{padding:8px}.appbar{flex-wrap:wrap}.logo{font-size:16px}
+ .appbar button,.appbar select{padding:4px 8px;min-height:36px;font-size:14px}
+ .screen{grid-template-columns:1fr}.traces{border-right:0;border-bottom:1px solid var(--line)}
+ .vit{grid-template-columns:1fr 1fr;grid-template-rows:auto auto}.vit>div{padding:6px 10px}.vit .n{font-size:44px}.vit .m{font-size:28px}
+ #t1{height:clamp(160px,28svh,240px)}#t2,#t3{height:clamp(64px,10svh,90px)}
+ .top{flex-wrap:wrap;gap:6px}#pt,#bat{display:none}#alarm{order:9;flex-basis:100%}.top button{min-height:32px;padding:2px 8px;font-size:14px}.top input{height:24px}
+ .toolbar{position:fixed;left:0;right:0;bottom:0;z-index:12;border-radius:14px 14px 0 0;flex-wrap:nowrap;overflow-x:auto;padding:8px 10px calc(8px + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch}
+ .tg{flex:none}.tg:last-child{margin-left:0}#toast{bottom:96px;width:max-content;max-width:92vw}
+ .exw,#cw{left:0!important;right:0!important;top:auto!important;bottom:0!important;width:100%!important;max-width:100%!important;height:72svh!important;border-radius:16px 16px 0 0;resize:none;z-index:18}
+ .exh{padding:12px}.exh button{min-height:36px}.exb{font-size:14px;padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+ .dtabs button{font-size:12px;padding:6px 1px}.dock{padding:6px}
+ .panels .card{padding:6px}
+}
+@media(max-height:520px) and (orientation:landscape){
+ .appbar{display:none}.screen{grid-template-columns:minmax(0,1fr) 170px;min-height:0}.vit{grid-template-columns:1fr;grid-template-rows:1.3fr 1fr 1fr 1fr}
+ .vit .n{font-size:36px}.vit .m{font-size:22px}.vit>div{padding:3px 8px}.vit small{font-size:10px}
+ #t1{height:40svh;min-height:90px}#t2,#t3{height:19svh;min-height:56px}.top{padding:3px 8px}.wrap{padding:6px}
+}
+.upd{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:30;background:var(--panel);color:var(--text);border:1px solid var(--accent);padding:8px 14px;border-radius:12px;display:none;gap:10px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.4)}.upd button{width:auto}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="appbar"><span class="logo">🫀 CardioMonitor PH-12<span class="ver">v1.0</span></span><span class="sp"></span><span id="themeSlot"></span><span id="net" class="ver" style="display:none;background:var(--red)">Sin conexión</span><button id="bInstall" class="p" style="display:none">⬇ Instalar app</button><button id="bFs">⛶ Pantalla completa</button><button id="bGuide">❓ Guía</button></header>
+<div class="layout"><div class="main">
+<div class="device">
+ <div class="top"><b>CARDIOMONITOR PH-12 · v1.0</b><span id="pt">Paciente: ADULTO · Ambulancia 07</span><div id="alarm"></div><span class="sp"></span><button id="bMute" title="Sonido on/off (tecla M)">🔊</button><input id="vol" type="range" min="0" max="100" value="60" title="Volumen"><span id="bat">🔋 87%</span><span id="clk"></span></div>
+ <div class="screen">
+  <div class="traces">
+   <div class="tr" id="t1"><canvas id="c1"></canvas><div class="lb"><span id="ldl">II</span> · <span id="spdl">25 mm/s</span></div></div>
+   <div class="tr" id="t2"><canvas id="c2"></canvas><div class="lb">PLETH</div></div>
+   <div class="tr" id="t3"><canvas id="c3"></canvas><div class="lb">CO₂</div></div>
+  </div>
+  <div class="vit">
+   <div style="color:var(--ecg)"><small>FC / HR</small><div class="u">lpm<br><span id="hrlim"></span></div><div class="n" id="vHR">--</div></div>
+   <div style="color:var(--spo2)"><small>SpO₂</small><div class="u">%</div><div class="m" id="vSP">--</div><small id="vPR"></small></div>
+   <div style="color:var(--nibp)"><small>PANI / NIBP</small><div class="u" id="nT">mmHg</div><div class="m" id="vBP">---/---</div><small id="vMAP"></small></div>
+   <div class="r2" style="color:var(--rr)"><div style="color:var(--co2)"><small>EtCO₂</small><div class="m" id="vCO">--</div></div><div><small>FR</small><div class="m" id="vRR">--</div></div></div>
+  </div>
+ </div>
+</div>
+<div class="toolbar" id="tb"></div></div>
+<aside class="dock"><div class="dtabs" id="dtabs"></div>
+<div class="panels dpanes">
+ <div class="card"><h3>Ritmo / Trazo</h3>
+  <select id="rhy"></select>
+  <label>Frecuencia cardiaca <span id="lHR"></span></label><input type="range" id="sHR" min="20" max="220" value="75">
+  <label>Ganancia ECG <span id="lG"></span></label><input type="range" id="sG" min="0.4" max="2.5" step="0.1" value="1">
+  <label>Ruido / artefacto <span id="lN"></span></label><input type="range" id="sN" min="0" max="100" value="8">
+  <label>Velocidad de barrido</label><select id="sSp"><option>12.5</option><option selected>25</option><option>50</option></select>
+  <label>Derivación</label><select id="sLd"><option>I</option><option selected>II</option><option>III</option><option>aVR</option><option>aVL</option><option>aVF</option><option>V1</option><option>V2</option><option>V3</option><option>V4</option><option>V5</option><option>V6</option></select>
+  <div class="g2"><button id="bRand">🎲 Ritmo aleatorio</button><button id="bFrz">⏸ Congelar</button></div><button id="bEx" class="p" style="margin-top:8px">📖 Ventana explicativa del trazo</button><button id="bCase" class="p" style="margin-top:8px">🩺 Casos clínicos y práctica</button>
+ </div>
+ <div class="card"><h3>Signos vitales</h3>
+  <label>SpO₂ <span id="lSP"></span></label><input type="range" id="sSP" min="50" max="100" value="98">
+  <label>PA sistólica <span id="lSY"></span></label><input type="range" id="sSY" min="0" max="240" value="120">
+  <label>PA diastólica <span id="lDI"></span></label><input type="range" id="sDI" min="0" max="140" value="80">
+  <label>Frecuencia respiratoria <span id="lRR"></span></label><input type="range" id="sRR" min="0" max="50" value="16">
+  <label>EtCO₂ <span id="lCO"></span></label><input type="range" id="sCO" min="0" max="60" value="38">
+  <div class="g2"><button id="bBP" class="p">Medir PANI</button><button id="bSil">🔕 Silenciar alarma</button></div>
+ </div>
+ <div class="card"><h3>Terapia eléctrica y sistema</h3>
+  <label>Energía <span id="lE"></span></label><input type="range" id="sE" min="50" max="360" step="10" value="150">
+  <div class="g2"><button id="bSync">Sync: OFF</button><button id="bShock" class="d">⚡ CHOQUE</button></div>
+  <label>Límites FC (baja / alta)</label><div class="g2" style="margin-top:0"><select id="lo"><option>40</option><option selected>50</option><option>60</option></select><select id="hi"><option>120</option><option selected>140</option><option>150</option></select></div>
+  <label>Tema</label><select id="theme"><option value="dark">🌙 Oscuro</option><option value="light">☀️ Claro</option><option value="system">💻 Sistema</option></select>
+  <div class="g2"><button id="bBeep">🔊 Tono QRS: ON</button><button id="bAlSnd">🚨 Sonido alarma: ON</button></div>
+  <button id="b12" class="p" style="margin-top:8px">📋 ECG de 12 derivaciones</button><div class="note">Simulador educativo. No sustituye formación ni protocolos clínicos oficiales (ACLS/ERC).</div>
+ </div>
+ <div class="card"><h3>Variables de identificación <span class="pill" id="qtag" style="display:none">QUIZ</span></h3>
+  <div id="infoBox"><b id="iName" style="font-size:16px"></b>
+   <dl style="margin-top:8px"><dt>Regularidad</dt><dd id="iReg"></dd><dt>Frecuencia</dt><dd id="iRate"></dd><dt>Onda P</dt><dd id="iP"></dd><dt>Intervalo PR</dt><dd id="iPR"></dd><dt>QRS</dt><dd id="iQ"></dd><dt>Clave</dt><dd id="iN"></dd><dt>Pulso/perfusión</dt><dd id="iPf"></dd><dt>Desfibrilable</dt><dd id="iSh"></dd></dl></div>
+  <div id="quizBox" style="display:none"></div>
+  <div class="g2"><button id="bQuiz" class="p">🎓 Modo quiz</button><button id="bRev" style="display:none">👁 Revelar</button></div>
+  <div class="note">Mide: regularidad R-R → FC → P (¿precede a cada QRS?) → PR → ancho QRS.</div>
+ </div>
+</div>
+</aside></div>
+<footer class="foot">CardioMonitor PH-12 · <b>v1.0</b> · Simulador educativo: no sustituye la formación ni los protocolos clínicos, ni debe usarse para decisiones reales.</footer>
+</div>
+<div class="ov" id="ov"><div class="ovb"><canvas id="c12"></canvas><div class="bar">
+<label style="margin:0">Territorio STEMI</label><select id="terr"><option value="inf">Inferior (II, III, aVF)</option><option value="ant">Anterior (V1–V4)</option></select>
+<button id="b12n" class="p">🔄 Nueva captura</button><button id="b12d">⬇ Descargar PNG</button><button id="b12x">✕ Cerrar</button></div>
+<div class="note rot">Consejo: gira el dispositivo o desliza para ver el trazo completo.</div><div class="note">Formato estándar 4×3 + tira de ritmo en II · 25 mm/s · 10 mm/mV. Cada captura genera 10 s nuevos del ritmo actual.</div></div></div>
+<div class="exw" id="exw"><div class="exh" id="exh"><span>📖 Explicación del trazo</span><button id="exMin">–</button><button id="exX">✕</button></div>
+<div class="tabs" id="exTabs"><button data-t="0" class="on">Este trazo</button><button data-t="1">Ondas ECG</button><button data-t="2">Cómo leerlo</button><button data-t="3">Sonidos</button></div><div class="exb" id="exb"></div></div>
+<div class="exw" id="cw" style="left:16px;right:auto;width:440px"><div class="exh" id="cwh"><span>🩺 Casos clínicos y práctica</span><button id="cwMin">–</button><button id="cwX">✕</button></div><div class="exb" id="cwb"></div></div>
+<div class="ov" id="gd"><div class="ovb guide" style="max-width:640px"><h2 style="margin-top:0">CardioMonitor PH-12 <span class="ver">v1.0</span></h2>
+<p>Simulador de cardiomonitor prehospitalario para practicar la lectura de ritmos y la toma de decisiones.</p>
+<ol><li><b>Panel derecho:</b> 🫀 Ritmo (elige el trazo y ajusta FC, ganancia y ruido), 🩺 Vitales, ⚡ Terapia y sistema, 🔎 Identificar (variables del ritmo y modo quiz).</li>
+<li><b>Barra de acciones</b> bajo el monitor: Casos, Explicar trazo, ECG de 12 derivaciones, PANI, silenciar alarma, congelar y choque.</li>
+<li><b>Casos clínicos:</b> decisiones paso a paso y reto relámpago de 10 ritmos.</li>
+<li><b>Sonido:</b> botón 🔊 del monitor y volumen. El navegador pide un primer clic para activar el audio.</li>
+<li><b>Atajos:</b> <kbd>M</kbd> silencio, <kbd>Espacio</kbd> congelar, <kbd>?</kbd> esta guía.</li></ol>
+<p style="color:var(--mut)">Versión 1.0 · Diciembre 2026. Uso educativo; seguir siempre el protocolo local.</p>
+<button id="gdX" class="p">Entendido</button></div></div>
+<div class="ov" id="ins"><div class="ovb guide" style="max-width:520px"><h2 style="margin-top:0">Instalar CardioMonitor PH-12</h2><div id="insBody"></div><button id="insX" class="p">Cerrar</button></div></div>
+<div id="upd" class="upd"><span>Hay una nueva versión disponible.</span><button id="updBtn" class="p">Actualizar</button></div>
+<div id="toast"></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const G=(x,m,s)=>Math.exp(-0.5*((x-m)/s)**2);
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const TAU=Math.PI*2;
+let simNow=0,frozen=false,qrs=[],Ps=[],spikes=[],S={},quiz=false,revealed=false,score=[0,0],syncOn=false;
+let AC=null,beepOn=true,alSnd=true,silUntil=0,lastBeep=0,lastAlBeep=0,nibp={t:'---/---',m:'',time:''},cur=null;
+
+function add(t,o={}){
+ qrs.push({t,kind:o.kind||'n',st:o.st||0,ta:o.ta===undefined?1:o.ta,amp:o.amp||1,pa:o.pa===undefined?1:o.pa,perf:o.perf!==false,beeped:false,dl:o.dl,wd:o.wd,tq:o.tq,tw:o.tw,sm:o.sm,prd:o.prd,os:o.os});
+ if(o.pr)Ps.push({t:t-o.pr,amp:o.pamp||1});
+ if(o.spike)spikes.push(t-0.035);
+}
+const reg=(S,o={})=>{const rr=60/S.hr*(o.j||rnd(.98,1.02));add(S.next,Object.assign({pr:.16},o));S.next+=rr};
+const pvcF=(p,big)=>S=>{const rr=60/S.hr*rnd(.98,1.02);add(S.next,{pr:.16});
+ if(big||Math.random()<p){add(S.next+.5*rr,{kind:'pvc',amp:1.1,pa:.45});S.next+=2*rr}else S.next+=rr};
+const R={};const order=[];
+function def(id,name,grp,o){R[id]=Object.assign({id,name,grp,adj:false,spo2:98,sys:120,dia:80,rr:16,etco2:38,perf:true,shock:false,hr:75},o);order.push(id)}
+const I=(reg,rate,p,pr,q,n)=>({reg,rate,p,pr,q,n});
+def('nsr','Ritmo sinusal normal','Ritmos sinusales',{adj:true,hr:75,beat:S=>reg(S),info:I('Regular','60–100 lpm','Presente, positiva, 1 P por QRS','0.12–0.20 s','Estrecho (<0.12 s)','Ritmo de referencia')});
+def('brady','Bradicardia sinusal','Ritmos sinusales',{adj:true,hr:42,sys:92,dia:58,beat:S=>reg(S),info:I('Regular','<60 lpm','Presente, normal','Normal','Estrecho','Valorar perfusión, causa (BB, hipoxia, IAM inferior)')});
+def('tachy','Taquicardia sinusal','Ritmos sinusales',{adj:true,hr:135,spo2:95,rr:24,beat:S=>reg(S,{ta:.8}),info:I('Regular','100–150 lpm','Presente, puede fusionarse con T','Normal','Estrecho','Buscar causa: fiebre, dolor, hipovolemia, hipoxia')});
+def('afib','Fibrilación auricular (resp. rápida)','Supraventriculares',{adj:true,hr:110,sys:110,dia:70,beat:S=>{add(S.next,{amp:rnd(.8,1.1)});S.next+=60/S.hr*rnd(.45,1.6)},extra:t=>.07*(Math.sin(TAU*6.1*t)+.7*Math.sin(TAU*8.3*t+1)+.5*Math.sin(TAU*4.7*t+2))*(.7+.3*Math.sin(TAU*.5*t)),info:I('Irregularmente irregular','Variable (aprox. 60–180)','Ausente; línea base fibrilatoria','No medible','Estrecho','Caos R-R sin patrón; riesgo embólico')});
+def('flutter','Flutter auricular 4:1','Supraventriculares',{hr:75,beat:S=>{add(S.next,{});S.next+=.8},extra:t=>.28*(1-2*((t*5)%1)),info:I('Regular (bloqueo fijo)','Auricular 300; ventricular 75','Ondas F en dientes de sierra','No medible','Estrecho','Dientes de sierra; conducción 2:1, 3:1 o 4:1')});
+def('svt','Taquicardia supraventricular (TSV)','Supraventriculares',{hr:180,sys:100,dia:65,spo2:96,rr:22,beat:S=>{add(S.next,{ta:.4,pamp:0});S.next+=60/S.hr*rnd(.995,1.005)},info:I('Muy regular','150–250 lpm','No visible','No medible','Estrecho','Inicio/fin súbito; considerar maniobras vagales / adenosina / cardioversión si inestable'),shockSync:true});
+def('junc','Ritmo de la unión','Supraventriculares',{adj:true,hr:50,beat:S=>{add(S.next,{});Ps.push({t:S.next+.12,amp:-.8});S.next+=60/S.hr*rnd(.99,1.01)},info:I('Regular','40–60 lpm','Invertida, ausente o tras el QRS','<0.12 s (si precede)','Estrecho','Marcapasos nodo AV')});
+def('avb1','Bloqueo AV 1.er grado','Bloqueos AV',{adj:true,hr:70,beat:S=>reg(S,{pr:.34}),info:I('Regular','Normal','Presente, 1:1','>0.20 s constante','Estrecho','PR largo y fijo')});
+def('mob1','Bloqueo AV 2.º grado Mobitz I (Wenckebach)','Bloqueos AV',{hr:75,beat:S=>{const i=S.n++%4,prs=[.16,.24,.32];Ps.push({t:S.next,amp:1});if(i<3)add(S.next+prs[i],{});S.next+=.8},info:I('Irregularmente irregular (grupos)','Variable','Presente, alguna P sin QRS','Se alarga progresivamente hasta que cae un QRS','Estrecho','Alargamiento PR → latido caído (agrupados)')});
+def('mob2','Bloqueo AV 2.º grado Mobitz II','Bloqueos AV',{hr:60,sys:95,dia:60,beat:S=>{const i=S.n++%3;Ps.push({t:S.next,amp:1});if(i<2)add(S.next+.2,{});S.next+=.8},info:I('Regular con pausas','Ventricular < auricular','P sin QRS súbitamente','Constante en los conducidos','Estrecho o ancho','Riesgo de progresar a BAV completo; considerar marcapasos'),});
+def('avb3','Bloqueo AV 3.er grado (completo)','Bloqueos AV',{hr:35,sys:80,dia:50,spo2:93,gen:(S,h)=>{while(S.pn<h){Ps.push({t:S.pn,amp:1});S.pn+=.8}while(S.next<h){add(S.next,{kind:'w',ta:.7,amp:.9});S.next+=1.7*rnd(.98,1.02)}},info:I('P-P y R-R regulares pero disociados','Aur. 75 / Vent. 30–40','Presentes, sin relación con QRS','Variable (disociación AV)','Ancho (escape ventricular) o estrecho','Disociación AV; bradicardia sintomática: atropina/marcapasos transcutáneo')});
+def('pvc','Sinusal con ESV ocasionales','Ectopia y marcapasos',{adj:true,hr:80,beat:pvcF(.22),info:I('Irregular (latidos prematuros)','Base normal','Ausente en la ESV','Normal en latidos sinusales','ESV ancho, bizarro, T opuesta','Pausa compensadora tras la ESV')});
+def('big','Bigeminismo ventricular','Ectopia y marcapasos',{hr:75,sys:105,dia:68,beat:pvcF(1,true),info:I('Regularmente irregular','Pulso aprox. mitad del eléctrico','P en latidos sinusales','Normal','Alterna normal / ESV','Patrón normal–ESV–normal–ESV')});
+def('paced','Ritmo de marcapasos ventricular','Ectopia y marcapasos',{hr:70,beat:S=>{add(S.next,{kind:'w',spike:true,ta:.8,amp:.9});S.next+=60/S.hr},info:I('Regular','Fija (programada)','Ausente o disociada','No aplica','Ancho (morfología BRI)','Espiga de marcapasos antes del QRS')});
+def('stemi','Sinusal con elevación ST (STEMI)','Isquemia',{hr:88,sys:105,dia:65,beat:S=>reg(S,{st:.55,ta:1.7}),info:I('Regular','Normal/ligera taquicardia','Presente','Normal','Estrecho + ST elevado','ST convexo "en lápida"; ECG de 12 derivaciones y prenotificación')});
+def('vt','Taquicardia ventricular monomorfa','Arritmias letales',{hr:180,sys:85,dia:50,spo2:90,etco2:30,shock:true,beat:S=>{add(S.next,{kind:'w',amp:1.1,ta:.8});S.next+=60/S.hr},info:I('Regular','150–250 lpm','No identificable','No medible','Ancho >0.12 s','Con pulso inestable: cardioversión sync.; sin pulso: desfibrilar')});
+def('tors','Torsades de pointes','Arritmias letales',{hr:220,sys:70,dia:40,spo2:88,etco2:22,shock:true,perf:false,cont:t=>(.4+.6*Math.abs(Math.sin(TAU*.35*t)))*1.1*Math.sin(TAU*3.8*t),info:I('Irregular','200–250 lpm','No identificable','No medible','Ancho, amplitud en "huso"','Giro de las puntas; QT largo; magnesio')});
+def('vf','Fibrilación ventricular','Arritmias letales',{hr:0,sys:0,dia:0,spo2:0,etco2:12,rr:0,perf:false,shock:true,cont:t=>.55*Math.sin(TAU*4.3*t+2*Math.sin(TAU*.4*t))*(.6+.4*Math.sin(TAU*.23*t))+.3*Math.sin(TAU*7.1*t)*Math.sin(TAU*.13*t+1),info:I('Caótico','No medible','Ausente','No medible','No identificable','Paro cardiaco: RCP + desfibrilación inmediata')});
+def('asys','Asistolia','Arritmias letales',{hr:0,sys:0,dia:0,spo2:0,etco2:8,rr:0,perf:false,cont:t=>.012*Math.sin(TAU*.3*t),info:I('—','0','Ausente','—','Ausente','Confirmar en 2 derivaciones y ganancia; RCP; NO desfibrilable')});
+def('pea','AESP / PEA (actividad eléctrica sin pulso)','Arritmias letales',{hr:40,sys:0,dia:0,spo2:0,etco2:10,rr:0,perf:false,beat:S=>{add(S.next,{kind:'w',perf:false,ta:.6,amp:.8});S.next+=60/S.hr*rnd(.95,1.05)},info:I('Variable','Variable (a menudo lenta)','Variable','Variable','Generalmente ancho','Ritmo organizado SIN pulso: RCP, buscar H y T; NO desfibrilable')});
+
+
+const FW=t=>.28*(1-2*((t*5)%1));
+def('sarr','Arritmia sinusal respiratoria','Ritmos sinusales',{adj:true,hr:70,beat:S=>{const rr=60/S.hr*(1+.16*Math.sin(TAU*S.next/4.2));add(S.next,{pr:.16});S.next+=rr},info:I('Irregular, cíclica con la respiración','60–100 lpm (varía)','Presente, igual morfología','Constante','Estrecho','El R-R se acorta al inspirar y se alarga al espirar; variante normal')});
+def('spause','Pausa / paro sinusal','Ritmos sinusales',{hr:65,sys:105,dia:65,beat:S=>{S.n++;const rr=60/S.hr;add(S.next,{pr:.16});S.next+=(S.n%6===0)?rr*rnd(3,3.8):rr*rnd(.98,1.02)},info:I('Regular con pausas','Variable','Presente; ausente durante la pausa','Normal','Estrecho','Pausa sin P ni QRS mayor de 2–3 s; no es múltiplo del R-R basal')});
+def('pac','Extrasístoles auriculares (ESA)','Supraventriculares',{adj:true,hr:75,beat:S=>{const rr=60/S.hr*rnd(.98,1.02);add(S.next,{pr:.16});if(Math.random()<.25){add(S.next+.6*rr,{pr:.13,pamp:.55});S.next+=1.6*rr}else S.next+=rr},info:I('Irregular (latidos prematuros)','Base normal','P prematura de morfología distinta','Normal o algo distinto','Estrecho','Latido prematuro con QRS estrecho y pausa no compensadora')});
+def('atach','Taquicardia auricular','Supraventriculares',{hr:150,sys:110,dia:70,spo2:96,rr:20,beat:S=>reg(S,{pr:.1,pamp:.7,ta:.6}),info:I('Regular','150–200 lpm','Presente, morfología distinta a la sinusal','Corto o variable','Estrecho','Foco auricular ectópico; la P es visible antes de cada QRS')});
+def('mat','Taquicardia auricular multifocal (TAM)','Supraventriculares',{adj:true,hr:120,spo2:90,rr:26,beat:S=>{add(S.next,{pr:rnd(.09,.2),pamp:rnd(.3,1.1),amp:rnd(.9,1.05)});S.next+=60/S.hr*rnd(.6,1.5)},info:I('Irregularmente irregular','>100 lpm','Al menos 3 morfologías distintas','Variable','Estrecho','Típica en EPOC; P de distinta forma y PR variable')});
+def('flut2','Flutter auricular 2:1','Supraventriculares',{hr:150,sys:105,dia:68,spo2:95,rr:22,beat:S=>{add(S.next,{ta:.8});S.next+=.4},extra:FW,info:I('Muy regular','Aprox. 150 lpm fija','Ondas F a 300/min, a veces ocultas','No medible','Estrecho','FC fija cercana a 150 lpm: sospechar flutter 2:1')});
+def('avb21','Bloqueo AV 2:1','Bloqueos AV',{hr:45,sys:95,dia:60,beat:S=>{const i=S.n++%2;Ps.push({t:S.next,amp:1});if(i===0)add(S.next+.2,{});S.next+=.667},info:I('Regular','Ventricular = la mitad de la auricular','2 P por cada QRS','Constante en las conducidas','Estrecho o ancho','No permite distinguir Mobitz I de II; QRS ancho sugiere nivel infranodal')});
+def('lbbb','Ritmo sinusal con bloqueo de rama izquierda','Trastornos de conducción',{adj:true,hr:75,beat:S=>reg(S,{kind:'w',amp:.9,ta:.6}),info:I('Regular','Normal','Presente','Normal','Ancho >0,12 s, R ancha en I/V5–V6, QS en V1–V3','Con dolor torácico valorar criterios de Sgarbossa')});
+def('rbbb','Ritmo sinusal con bloqueo de rama derecha','Trastornos de conducción',{adj:true,hr:75,beat:S=>reg(S,{kind:'r'}),info:I('Regular','Normal','Presente','Normal','Ancho >0,12 s, rSR en V1, S empastada en I/V6','Mira V1: patrón en oreja de conejo (rSR)')});
+def('wpw','Preexcitación (WPW)','Trastornos de conducción',{adj:true,hr:75,beat:S=>reg(S,{pr:.09,dl:1,wd:1.5,ta:.8}),info:I('Regular','Normal','Presente','Corto (<0,12 s)','Ancho con onda delta','PR corto + onda delta; riesgo de FA preexcitada')});
+def('nsvt','TV no sostenida (salvas)','Ectopia y ritmos ventriculares',{hr:80,sys:105,dia:65,beat:S=>{S.n++;const rr=60/S.hr;if(S.n%7===0){const m=Math.floor(rnd(5,9));for(let i=0;i<m;i++)add(S.next+i*.33,{kind:'w',amp:1.05,ta:.7});S.next+=m*.33+rr*.6}else{add(S.next,{pr:.16});S.next+=rr}},info:I('Regular con salvas rápidas','Salvas a 180/min; <30 s','Ausente en la salva','—','Ancho en la salva','Tres o más latidos ventriculares seguidos que terminan solos')});
+def('trig','Trigeminismo ventricular','Ectopia y ritmos ventriculares',{hr:75,beat:S=>{const rr=60/S.hr*rnd(.98,1.02);add(S.next,{pr:.16});add(S.next+rr,{pr:.16});add(S.next+1.55*rr,{kind:'pvc',amp:1.1,pa:.45});S.next+=3*rr},info:I('Regularmente irregular (patrón de 3)','Base normal','Ausente en la ESV','Normal','2 normales + 1 ESV','Cada tercer latido es una ESV')});
+def('ivr','Ritmo idioventricular acelerado (RIVA)','Ectopia y ritmos ventriculares',{adj:true,hr:70,beat:S=>{add(S.next,{kind:'w',amp:.95,ta:.7});S.next+=60/S.hr*rnd(.97,1.03)},info:I('Regular','50–110 lpm','Ausente o disociada','No medible','Ancho','Frecuente tras reperfusión; suele ser benigno')});
+def('vesc','Ritmo de escape ventricular','Ectopia y ritmos ventriculares',{hr:30,sys:70,dia:42,spo2:92,beat:S=>{add(S.next,{kind:'w',amp:.9,ta:.6});S.next+=60/S.hr*rnd(.96,1.04)},info:I('Regular y lento','20–40 lpm','Ausente','No medible','Ancho','Marcapasos de último recurso; riesgo de asistolia')});
+def('agonal','Ritmo agónico','Arritmias letales',{hr:20,sys:0,dia:0,spo2:0,etco2:6,rr:0,perf:false,beat:S=>{add(S.next,{kind:'w',amp:rnd(.3,.9),ta:.5,perf:false});S.next+=rnd(1.4,3.4)},info:I('Muy irregular','<20 lpm','Ausente','No medible','Ancho, amplitud decreciente','Complejos lentos y aberrantes al final de la vida; sin pulso')});
+def('isch','Isquemia: depresión del ST / T invertida','Isquemia',{adj:true,hr:95,sys:150,dia:90,spo2:95,rr:20,beat:S=>reg(S,{st:-.35,sm:'dep',ta:-.7}),info:I('Regular','Normal o rápida','Presente','Normal','Estrecho, ST deprimido','ST descendente en V3–V6 y T invertidas; sugiere SCASEST')});
+def('hyperk','Hiperpotasemia','Metabólicos y otros',{adj:true,hr:62,sys:100,dia:60,rr:18,beat:S=>reg(S,{pr:.22,pamp:.3,wd:1.8,ta:3.2,tw:.038}),info:I('Regular','Normal o lenta','Aplanada o ausente','Prolongado','Ensanchado progresivamente','T picudas y simétricas; en grave, QRS ancho en onda sinusoidal')});
+def('pericard','Pericarditis aguda','Metabólicos y otros',{adj:true,hr:95,sys:125,dia:78,beat:S=>reg(S,{st:.35,sm:'diff',prd:1.4}),info:I('Regular','Normal o ligeramente rápida','Presente','Descenso del PR','Estrecho, ST elevado difuso','ST cóncavo difuso sin cambios recíprocos (salvo aVR)')});
+def('lqt','Ritmo sinusal con QT largo','Metabólicos y otros',{adj:true,hr:62,beat:S=>reg(S,{tq:.38,tw:.055,ta:1.1}),info:I('Regular','Normal','Presente','Normal','Estrecho; QT >460–480 ms','T tardía; predispone a torsades de pointes')});
+def('hypoth','Hipotermia (onda J de Osborn)','Metabólicos y otros',{hr:40,sys:85,dia:50,spo2:94,rr:8,etco2:30,beat:S=>reg(S,{os:1,pr:.2}),extra:t=>.025*Math.sin(TAU*9.7*t)*(.5+.5*Math.sin(TAU*1.3*t)),info:I('Regular','Bradicardia','Presente','Prolongado','Estrecho con onda J','Melladura tras el QRS (onda de Osborn) y temblor de la línea base')});
+const GRP=['Ritmos sinusales','Supraventriculares','Bloqueos AV','Trastornos de conducción','Ectopia y marcapasos','Ectopia y ritmos ventriculares','Isquemia','Metabólicos y otros','Arritmias letales'];
+order.sort((a,b)=>GRP.indexOf(R[a].grp)-GRP.indexOf(R[b].grp));
+
+// Señal
+const LD={I:{R:.7,Q:.5,S:.5,T:.6,P:.6,W:.7},II:{R:1,Q:1,S:1,T:1,P:1,W:1},III:{R:.4,Q:.5,S:1.2,T:.35,P:.5,W:.4},aVR:{R:-.8,Q:-.8,S:-.8,T:-.8,P:-.8,W:-.8},aVL:{R:.35,Q:.5,S:.8,T:.3,P:.4,W:.3},aVF:{R:.7,Q:.7,S:1,T:.7,P:.8,W:.7},
+V1:{R:.25,Q:0,S:3.2,T:.15,P:.5,W:-.8},V2:{R:.6,Q:0,S:2.6,T:.8,P:.5,W:-.7},V3:{R:1,Q:.3,S:1.5,T:1,P:.6,W:-.2},V4:{R:1.4,Q:.4,S:.8,T:.9,P:.6,W:.6},V5:{R:1.3,Q:.7,S:.3,T:.7,P:.7,W:1},V6:{R:1.1,Q:.8,S:.15,T:.5,P:.7,W:1}};
+const LK=Object.keys(LD);
+const STF={diff:{I:.8,II:1,III:.6,aVR:-.8,aVL:.5,aVF:.9,V1:0,V2:.7,V3:.9,V4:1,V5:1,V6:.9},dep:{I:.6,II:.8,III:.5,aVR:-.4,aVL:.3,aVF:.7,V1:.2,V2:.7,V3:1,V4:1.2,V5:1.2,V6:1},ant:{I:.5,aVL:.6,V1:.6,V2:1.2,V3:1.4,V4:1.2,V5:.7,V6:.4,II:0,III:-.4,aVF:-.3,aVR:-.3},inf:{II:1,III:1.3,aVF:1.1,I:-.5,aVL:-.8,aVR:-.5,V1:0,V2:-.3,V3:-.2,V4:0,V5:.2,V6:.3}};
+function ecgLead(t,r,k){
+ const L=LD[k];let v=0;
+ if(r.cont)v=r.cont(t+LK.indexOf(k)*.011)*(L.W||1);
+ else{
+ for(const q of qrs){const d=t-q.t;if(d<-.12||d>.6)continue;
+  if(q.kind==='n'){const wd=q.wd||1;v+=G(d,0,.014*wd)*q.amp*L.R-.12*G(d,-.028,.011)*L.Q-.22*G(d,.03*wd,.013*wd)*L.S+.3*q.ta*G(d,q.tq||.25,q.tw||.05)*L.T+q.st*STF[q.sm||S.terr||'inf'][k]*.5*(Math.tanh((d-.045)/.012)-Math.tanh((d-.3)/.05));if(q.dl)v+=.3*G(d,-.045,.022)*L.R;if(q.prd)v-=q.prd*.08*G(d,-.07,.035)*L.P;if(q.os)v+=.3*q.os*G(d,.065,.018)*L.R}
+  else if(q.kind==='w'){v+=L.W*(q.amp*G(d,0,.04)-.45*q.amp*G(d,.085,.045)-.35*q.ta*G(d,.32,.07))}
+  else if(q.kind==='r'){if(k==='V1'||k==='V2')v+=.3*G(d,0,.012)-.25*G(d,.035,.012)+.9*G(d,.08,.026)-.3*q.ta*G(d,.32,.06);else v+=G(d,0,.014)*L.R-.12*G(d,-.028,.011)*L.Q-.45*G(d,.075,.03)*Math.sign(L.R)+.3*q.ta*G(d,.27,.05)*L.T}
+  else{v+=L.W*(q.amp*1.2*G(d,0,.048)-.6*G(d,.1,.05)-.45*G(d,.34,.07))}}
+ for(const p of Ps){const d=t-p.t;if(d<-.1||d>.1)continue;v+=.16*p.amp*G(d,0,.022)*L.P}
+ for(const s of spikes){if(Math.abs(t-s)<.006)v+=1.3*(L.R>0?1:-1)}
+ if(r.extra)v+=r.extra(t)*L.P}
+ const n=S.noise/100;
+ v+=.06*Math.sin(TAU*.22*t)*(1+n*3)+n*(.5*(Math.random()-.5)+.25*Math.sin(TAU*50*t)+.4*Math.sin(TAU*1.7*t)*Math.random());
+ return v*S.gain;
+}
+const ecgSig=(t,r)=>ecgLead(t,r,S.lead);
+function plethSig(t,r){
+ let v=0;
+ if(S.spo2>0&&cur.spo2>0)for(const q of qrs){if(!q.perf)continue;const d=t-q.t-.18;if(d<-.2||d>.9)continue;const a=q.kind==='pvc'?.55:1;v+=a*(G(d,.12,.07)+.3*G(d,.42,.09))}
+ return v*(S.spo2<=85?.7:1)+.01*(Math.random()-.5)+(S.noise/100)*.15*Math.sin(TAU*1.3*t);
+}
+function capSig(t){
+ if(S.rrate<=0||S.etco2<=0)return .01*Math.random();
+ const per=60/S.rrate,ph=(t%per)/per,sg=x=>1/(1+Math.exp(-x));
+ const u=(sg((ph-.08)/.012)*(1-sg((ph-.42)/.012)))*(0.9+.2*ph/.42);
+ return u*S.etco2;
+}
+
+// Trazas
+function Trace(id,fn,col,lo,hi){
+ const cv=$(id),cx=cv.getContext('2d');let W,H,x=0,prev=null,ct=0;
+ this.reset=()=>{const d=Math.min(2,devicePixelRatio||1);W=cv.clientWidth;H=cv.clientHeight;cv.width=W*d;cv.height=H*d;cx.setTransform(d,0,0,d,0,0);x=0;prev=null;ct=simNow};
+ this.step=()=>{const pps=S.speed*5;if(simNow-ct>1)ct=simNow-.05;let c=0;
+  cx.lineWidth=2;cx.lineJoin='round';cx.strokeStyle=getComputedStyle(cv.parentElement).color;
+  while(ct<=simNow&&c++<400){const val=fn(ct),y=H-(val-lo)/(hi-lo)*H;
+   if(x>=W){x=0;prev=null}
+   cx.clearRect(x,0,14,H);
+   if(prev!==null){cx.beginPath();cx.moveTo(x-1,prev);cx.lineTo(x,y);cx.stroke()}
+   prev=y;x++;ct+=1/pps}};
+ this.chk=()=>{if(cv.clientWidth!==W||cv.clientHeight!==H)this.reset()};
+ this.reset();
+}
+let trs=[];
+function mkTraces(){trs=[new Trace('c1',t=>ecgSig(t,cur),0,-.9,1.7),new Trace('c2',t=>plethSig(t,cur),0,-.1,1.5),new Trace('c3',capSig,0,-4,55)]}
+
+// Rutinas
+function setRhythm(id,keepVitals){
+ cur=R[id];S.id=id;qrs=[];Ps=[];spikes=[];S.next=simNow+.3;S.pn=simNow;S.n=0;
+ S.hr=cur.hr||60;
+ $('rhy').value=id;
+ $('sHR').disabled=!cur.adj;$('sHR').value=cur.hr;
+ if(!keepVitals){$('sSP').value=cur.spo2;$('sSY').value=cur.sys;$('sDI').value=cur.dia;$('sRR').value=cur.rr;$('sCO').value=cur.etco2}
+ readUI();
+ if(!quiz||revealed)showInfo();
+ renderEx();
+}
+function readUI(){
+ S.hr=cur.adj?+$('sHR').value:cur.hr||60;S.gain=+$('sG').value;S.noise=+$('sN').value;S.speed=+$('sSp').value;S.lead=$('sLd').value;$('ldl').textContent=S.lead;
+ S.spo2=+$('sSP').value;S.sys=+$('sSY').value;S.dia=+$('sDI').value;S.rrate=+$('sRR').value;S.etco2=+$('sCO').value;S.E=+$('sE').value;
+ $('lHR').textContent=cur.adj?S.hr+' lpm':'fija por ritmo';$('lG').textContent='×'+S.gain;$('lN').textContent=S.noise+'%';
+ $('lSP').textContent=S.spo2+'%';$('lSY').textContent=S.sys;$('lDI').textContent=S.dia;$('lRR').textContent=S.rrate+'/min';$('lCO').textContent=S.etco2+' mmHg';$('lE').textContent=S.E+' J';
+ $('spdl').textContent=S.speed+' mm/s';$('hrlim').textContent=$('lo').value+'–'+$('hi').value;
+}
+function showInfo(){const i=cur.info;$('iName').textContent=cur.name;$('iReg').textContent=i.reg;$('iRate').textContent=i.rate;$('iP').textContent=i.p;$('iPR').textContent=i.pr;$('iQ').textContent=i.q;$('iN').textContent=i.n;
+ $('iPf').textContent=cur.perf?'Con pulso (valorar estabilidad)':(cur.id==='pea'?'Sin pulso':'Paro cardiaco');$('iSh').textContent=cur.shock?'Sí':(cur.shockSync?'Cardioversión sincronizada':'No')}
+function hrCalc(){
+ if(cur.id==='vf')return'---';if(cur.id==='asys')return'0';if(cur.cont)return Math.round(cur.hr);
+ const q=qrs.filter(a=>a.t<=simNow).map(a=>a.t).sort((a,b)=>a-b).slice(-6);
+ if(q.length<3)return'--';return Math.round(60*(q.length-1)/(q[q.length-1]-q[0]));
+}
+function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',2600)}
+
+function alarms(hr){
+ let msg='',lvl='';
+ if(cur.id==='asys'){msg='ASISTOLIA';lvl='red'}
+ else if(cur.id==='vf'){msg='FIBRILACIÓN VENTRICULAR';lvl='red'}
+ else if(cur.id==='vt'||cur.id==='tors'){msg='TAQUICARDIA VENTRICULAR';lvl='red'}
+ else if(cur.id==='pea'){msg='SIN PULSO – VERIFICAR';lvl='red'}
+ else if(+hr>+$('hi').value){msg='FC ALTA';lvl='yel'}
+ else if(+hr<+$('lo').value&&hr!=='--'){msg='FC BAJA';lvl='yel'}
+ else if(S.spo2>0&&S.spo2<90){msg='SpO₂ BAJA';lvl='yel'}
+ else if(S.etco2>0&&S.etco2<20&&cur.perf===false){msg='EtCO₂ BAJO'; lvl='yel'}
+ const sil=performance.now()<silUntil;
+ const el=$('alarm');el.textContent=sil&&msg?msg+' 🔕':msg;el.className=sil?'':lvl;
+ alarmSnd(msg&&!sil&&alSnd?lvl:'')
+}
+let lastUI=0;
+function updateUI(){
+ const hr=hrCalc();$('vHR').textContent=hr;
+ const pf=cur.perf&&S.spo2>0;
+ $('vSP').textContent=pf?Math.max(0,Math.min(100,S.spo2+(Math.random()<.2?(Math.random()<.5?-1:1):0))):'--';
+ $('vPR').textContent=pf&&hr!=='--'?'PR '+hr:'';
+ $('vRR').textContent=S.rrate>0?S.rrate:'0';
+ $('vCO').textContent=S.etco2>0&&S.rrate>0?Math.round(S.etco2):'--';
+ $('vBP').textContent=nibp.t;$('vMAP').textContent=nibp.m;$('nT').innerHTML='mmHg<br>'+nibp.time;
+ $('vHR').style.opacity=1;
+ alarms(hr);
+}
+$('bBP').onclick=()=>{$('vBP').textContent='···';$('vMAP').textContent='midiendo…';setTimeout(()=>{
+ if(S.sys<=0||!cur.perf){nibp={t:'---/---',m:'Error: sin lectura',time:new Date().toLocaleTimeString('es',{hour:'2-digit',minute:'2-digit'})};}
+ else{const s=Math.round(S.sys+rnd(-4,4)),d=Math.round(S.dia+rnd(-3,3));nibp={t:s+'/'+d,m:'PAM '+Math.round((s+2*d)/3),time:new Date().toLocaleTimeString('es',{hour:'2-digit',minute:'2-digit'})}}
+ updateUI()},3500)};
+$('bSil').onclick=()=>{silUntil=performance.now()+120000;toast('Alarma silenciada 2 min')};
+$('bSync').onclick=()=>{syncOn=!syncOn;$('bSync').textContent='Sync: '+(syncOn?'ON':'OFF')};
+$('bShock').onclick=()=>{ensureAudio();chargeSnd();toast('Cargando '+S.E+' J…');setTimeout(doShock,1300)};function doShock(){shockSnd();const id=S.id;
+ if(!quiz||revealed){}
+ if(cur.shock||((cur.shockSync||id==='afib'||id==='flutter')&&syncOn)){
+  const wasShock=cur.shock;setRhythm('asys',true);toast('⚡ Choque '+S.E+' J'+(syncOn?' sincronizado':'')+' administrado');
+  setTimeout(()=>{const ok=Math.random()<(S.E>=150?.7:.45);if(ok){setRhythm('nsr');$('sHR').value=85;readUI()}else setRhythm(wasShock?id:id,true);toast(ok?'Retorno de ritmo organizado':'Persiste el ritmo – continuar RCP/reintentar')},2500)}
+ else if(cur.shockSync||id==='afib'||id==='flutter')toast('Active SYNC para cardioversión de este ritmo');
+ else toast('Ritmo NO desfibrilable: choque no indicado');}
+$('bBeep').onclick=()=>{ensureAudio();beepOn=!beepOn;$('bBeep').textContent='🔊 Tono QRS: '+(beepOn?'ON':'OFF')};
+$('bAlSnd').onclick=()=>{ensureAudio();alSnd=!alSnd;$('bAlSnd').textContent='🚨 Sonido alarma: '+(alSnd?'ON':'OFF')};
+$('bFrz').onclick=()=>{frozen=!frozen;$('bFrz').textContent=frozen?'▶ Reanudar':'⏸ Congelar'};
+$('bRand').onclick=()=>setRhythm(order[Math.floor(Math.random()*order.length)]);
+['sHR','sG','sN','sSP','sSY','sDI','sRR','sCO','sE','sLd','lo','hi'].forEach(i=>$(i).oninput=readUI);
+$('sHR').addEventListener('input',()=>{if(cur.adj){S.hr=+$('sHR').value}});
+$('sSp').onchange=()=>{readUI();trs.forEach(t=>t.reset())};
+
+// Selector
+(function(){const sel=$('rhy');let g='',og;order.forEach(id=>{const r=R[id];if(r.grp!==g){g=r.grp;og=document.createElement('optgroup');og.label=g;sel.appendChild(og)}const o=document.createElement('option');o.value=id;o.textContent=r.name;og.appendChild(o)})})();
+$('rhy').onchange=e=>{setRhythm(e.target.value);if(quiz)startQuiz()};
+
+// Quiz
+function startQuiz(){revealed=false;renderEx();const ids=order.filter(i=>i!==S.id);let o=[S.id];while(o.length<4){const c=ids[Math.floor(Math.random()*ids.length)];if(!o.includes(c))o.push(c)}
+ o.sort(()=>Math.random()-.5);const b=$('quizBox');b.innerHTML='<b>¿Qué ritmo es?</b> <span class="note">Aciertos '+score[0]+'/'+score[1]+'</span>';
+ o.forEach(id=>{const bt=document.createElement('button');bt.className='opt';bt.textContent=R[id].name;bt.onclick=()=>{if(revealed)return;score[1]++;const ok=id===S.id;if(ok)score[0]++;bt.classList.add(ok?'ok':'bad');reveal();toast(ok?'¡Correcto!':'Incorrecto: '+R[S.id].name)};b.appendChild(bt)})}
+function reveal(){revealed=true;showInfo();renderEx();$('infoBox').style.display='';$('bRev').textContent='Siguiente caso ▶'}
+$('bQuiz').onclick=()=>{quiz=!quiz;$('qtag').style.display=quiz?'':'none';$('bRev').style.display=quiz?'':'none';$('quizBox').style.display=quiz?'':'none';$('rhy').disabled=quiz;$('bQuiz').textContent=quiz?'Salir del quiz':'🎓 Modo quiz';
+ if(quiz){$('infoBox').style.display='none';$('bRev').textContent='👁 Revelar';setRhythm(order[Math.floor(Math.random()*order.length)]);$('infoBox').style.display='none';startQuiz()}
+ else{$('infoBox').style.display='';$('rhy').disabled=false;showInfo();renderEx()}};
+$('bRev').onclick=()=>{if(!revealed){reveal();return}setRhythm(order[Math.floor(Math.random()*order.length)]);$('infoBox').style.display='none';startQuiz();$('bRev').textContent='👁 Revelar'};
+
+// Tema
+const mq=matchMedia('(prefers-color-scheme: dark)');
+function theme(){const m=localStorage.getItem('cm-theme')||'system';$('theme').value=m;document.documentElement.dataset.theme=m==='system'?(mq.matches?'dark':'light'):m;const tc=document.querySelector('meta[name=theme-color]');if(tc)tc.content=getComputedStyle(document.documentElement).getPropertyValue('--body').trim();trs.forEach&&trs.forEach(t=>t.reset())}
+$('theme').onchange=e=>{localStorage.setItem('cm-theme',e.target.value);theme()};mq.addEventListener('change',theme);
+
+// Sonido y explicaciones
+let master=null,vol=.6,mute=localStorage.getItem('cm-mute')==='1';
+function ensureAudio(){if(!AC)try{AC=new(window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.connect(AC.destination)}catch(e){}
+ if(AC){master.gain.value=mute?0:vol;if(AC.state==='suspended')AC.resume()}}
+function tone(f,d,v=.08,type='sine',when=0){if(!AC||mute||!master)return;const t0=AC.currentTime+when,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=f;
+ g.gain.setValueAtTime(.0001,t0);g.gain.linearRampToValueAtTime(v,t0+.006);g.gain.setValueAtTime(v,Math.max(t0+.007,t0+d-.02));g.gain.linearRampToValueAtTime(.0001,t0+d);o.connect(g);g.connect(master);o.start(t0);o.stop(t0+d+.03)}
+function qrsBeep(){const sp=S.spo2,f=sp>0?500+(Math.max(70,Math.min(100,sp))-70)*14:880;tone(f,.1,.16,'sine');tone(f*2,.1,.03,'sine')}
+function alarmSnd(l){const n=performance.now();if(!l){lastAlBeep=0;return}if(n-lastAlBeep<(l==='red'?5200:9000))return;lastAlBeep=n;
+ if(l==='red'){const f=988,b=[0,.17,.34,.7,.87];b.forEach(t=>{tone(f,.11,.2,'triangle',t);tone(f,.11,.2,'triangle',t+1.9)})}
+ else[0,.22,.44].forEach(t=>tone(740,.13,.18,'triangle',t))}
+function chargeSnd(){if(!AC||mute||!master)return;const t0=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.type='sawtooth';o.frequency.setValueAtTime(300,t0);o.frequency.linearRampToValueAtTime(1500,t0+1.2);g.gain.value=.05;o.connect(g);g.connect(master);o.start(t0);o.stop(t0+1.25);tone(1500,.15,.12,'square',1.25)}
+function shockSnd(){tone(90,.3,.4,'square');tone(1800,.04,.15,'square')}
+function paintMute(){$('bMute').textContent=mute?'🔇':'🔊'}
+$('bMute').onclick=()=>{ensureAudio();mute=!mute;localStorage.setItem('cm-mute',mute?'1':'0');if(master)master.gain.value=mute?0:vol;paintMute();toast(mute?'Sonido silenciado':'Sonido activado');if(!mute)qrsBeep()};
+$('vol').oninput=e=>{vol=e.target.value/100;ensureAudio();if(master&&!mute)master.gain.value=vol};
+document.addEventListener('pointerdown',ensureAudio,{once:true});
+document.addEventListener('keydown',e=>{if((e.key==='m'||e.key==='M')&&!/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))$('bMute').click()});
+paintMute();
+
+const EXP={
+nsr:{w:'El nodo sinusal descarga a 60–100 por minuto. El impulso despolariza las aurículas (onda P), se retrasa en el nodo AV (segmento PR), baja por His-Purkinje y activa ambos ventrículos de forma rápida (QRS estrecho); luego se repolarizan (onda T).',c:'Variante normal. Cambia con edad, ejercicio, sueño y estado emocional.',m:'Sin tratamiento. Un ritmo sinusal normal no descarta patología: correlacionar con pulso, PA, SpO₂ y síntomas.'},
+brady:{w:'El nodo sinusal descarga más lento (<60/min) por exceso de tono vagal, menor estímulo simpático o fármacos. La secuencia P–QRS–T es normal, pero los intervalos R-R son largos.',c:'Atletas, sueño, estímulo vagal, betabloqueantes, calcioantagonistas, digoxina, hipotermia, hipotiroidismo, IAM inferior, hipertensión intracraneal.',m:'Si hay mala perfusión (hipotensión, alteración de conciencia, dolor torácico, edema pulmonar): oxígeno si hipoxemia, acceso IV, atropina 1 mg IV, y si no responde marcapasos transcutáneo o infusión de adrenalina/dopamina. Asintomática: observar.'},
+tachy:{w:'Mayor automatismo del nodo sinusal por estímulo simpático o catecolaminas. Es una respuesta a un problema, no una arritmia primaria: los R-R se acortan y la P puede quedar sobre la T anterior.',c:'Fiebre, dolor, ansiedad, hipovolemia, hemorragia, hipoxia, anemia, sepsis, TEP, estimulantes.',m:'Tratar la causa. No cardiovertir. Una FC por debajo de ~150 suele ser compensadora.'},
+afib:{w:'Múltiples focos y microcircuitos de reentrada auriculares (a menudo en venas pulmonares) disparan a 350–600/min. El nodo AV filtra de forma aleatoria esos impulsos, por eso el R-R es irregularmente irregular, no hay P efectiva y la línea base es fibrilatoria.',c:'Hipertensión, valvulopatía, insuficiencia cardiaca, hipertiroidismo, alcohol, EPOC, sepsis, postoperatorio, cardiopatía isquémica.',m:'Valorar estabilidad. Inestable: cardioversión sincronizada. Estable: control de frecuencia por indicación médica y traslado. Registrar hora de inicio por el riesgo embólico.'},
+flutter:{w:'Una macrorreentrada auricular (típicamente alrededor del anillo tricuspídeo) gira a unos 300/min y produce ondas F en dientes de sierra. El nodo AV deja pasar solo una parte: 2:1 (≈150/min), 4:1 (≈75/min).',c:'EPOC, insuficiencia cardiaca, cardiopatía valvular, postoperatorio, TEP.',m:'Como la fibrilación auricular. Inestable: cardioversión sincronizada con energías bajas. Una FC fija cercana a 150 debe hacer sospechar flutter 2:1.'},
+svt:{w:'Un circuito de reentrada (nodo AV o vía accesoria) se autoperpetúa y activa los ventrículos por la vía normal: QRS estrecho, muy regular, a 150–250/min. Las P quedan ocultas en el QRS o la T. Empieza y termina de forma brusca.',c:'Personas jóvenes, cafeína, estrés, estimulantes, WPW.',m:'Estable: maniobras vagales, luego adenosina 6 mg IV en bolo rápido seguida de lavado (12 mg si no responde). Inestable: cardioversión sincronizada.'},
+junc:{w:'Si falla el nodo sinusal, el nodo AV toma el mando como marcapasos de escape (40–60/min). Los ventrículos se activan por la vía normal (QRS estrecho); las aurículas se activan hacia atrás, por lo que la P es invertida, ausente o aparece después del QRS.',c:'IAM inferior, intoxicación digitálica, tono vagal, cirugía cardiaca.',m:'Asintomático: observar. Sintomático: manejar como bradicardia.'},
+avb1:{w:'El nodo AV retrasa la conducción más de lo normal (PR >200 ms), pero todas las P conducen. Es un retraso, no un bloqueo real.',c:'Tono vagal, betabloqueantes, calcioantagonistas, digoxina, IAM inferior, miocarditis.',m:'Observación y revisión de fármacos. Vigilar progresión.'},
+mob1:{w:'El nodo AV se fatiga: cada impulso llega con más retraso (PR crece) hasta que uno no conduce. En la pausa se recupera y el ciclo se repite, de ahí el agrupamiento de los QRS. El nivel del bloqueo es el nodo AV, por eso el QRS es estrecho.',c:'IAM inferior, tono vagal, fármacos.',m:'Suele ser benigno. Observar y monitorizar; si es sintomático, manejar como bradicardia.'},
+mob2:{w:'Bloqueo en el sistema His-Purkinje de tipo todo o nada: el PR es constante y de pronto una P no conduce. Por estar bajo el nodo AV, es más inestable y puede progresar a bloqueo completo.',c:'IAM anterior, fibrosis del sistema de conducción, cardiopatía estructural.',m:'Preparar marcapasos transcutáneo; la atropina suele ser poco útil. Traslado con monitorización continua.'},
+avb3:{w:'Ningún impulso auricular cruza al ventrículo. Las aurículas (P regulares) y los ventrículos (escape de la unión o ventricular, 20–40/min) laten por separado: disociación AV con PR variable. Un escape ancho indica foco más bajo y menos estable.',c:'IAM inferior o anterior, fibrosis, fármacos, enfermedad de Lyme, miocarditis.',m:'Si hay inestabilidad: marcapasos transcutáneo con analgesia/sedación, atropina o infusión de catecolaminas como puente.'},
+pvc:{w:'Un foco ectópico ventricular descarga antes de lo esperado. El impulso viaja célula a célula, sin usar el sistema His-Purkinje: QRS ancho y bizarro con T opuesta, sin P previa. El nodo sinusal no se reinicia, por eso hay una pausa compensadora.',c:'Isquemia, hipopotasemia, hipomagnesemia, estimulantes, hipoxia, estrés, cardiopatía estructural.',m:'Tratar la causa. No antiarrítmicos de rutina. Vigilar si son frecuentes, en salvas, multifocales o en contexto de IAM.'},
+big:{w:'Cada latido sinusal va seguido de una ESV acoplada. La ESV llena poco el ventrículo y su pulso periférico es débil, por lo que el pulso palpado puede ser la mitad de la frecuencia eléctrica.',c:'Intoxicación digitálica, isquemia, desequilibrio electrolítico.',m:'Palpar el pulso real, tratar la causa y vigilar progresión a arritmias ventriculares.'},
+paced:{w:'El generador envía un estímulo (espiga) en el ápex del ventrículo derecho. La activación va miocardio a miocardio, con QRS ancho tipo bloqueo de rama izquierda. Si hay espiga sin QRS: fallo de captura; si falta la espiga: fallo de sensado o generador.',c:'Enfermedad del nodo sinusal, bloqueo AV avanzado con marcapasos implantado.',m:'Confirmar captura mecánica con el pulso. Si falla: tratar causa, marcapasos transcutáneo y traslado.'},
+stemi:{w:'Una oclusión coronaria aguda produce una corriente de lesión transmural: el ST se eleva en las derivaciones que miran a la zona afectada y se deprime de forma recíproca en las opuestas. Inferior = arteria coronaria derecha (II, III, aVF); anterior = descendente anterior (V1–V4).',c:'Rotura de placa con trombosis coronaria.',m:'ECG de 12 derivaciones en pocos minutos, prenotificación y activación del código IAM, aspirina si no hay contraindicación, oxígeno solo si SpO₂ <90 %, acceso IV, desfibrilador cerca. Cuidado con nitratos en IAM inferior o de ventrículo derecho e hipotensión.'},
+vt:{w:'Un circuito de reentrada (a menudo sobre una cicatriz) o un foco ventricular descarga de forma rápida y regular. La activación pasa de célula a célula: QRS ancho (>120 ms), 150–250/min, con disociación AV.',c:'Cardiopatía isquémica, miocardiopatías, desequilibrio electrolítico, fármacos que alargan el QT.',m:'Sin pulso: manejar como FV (RCP y desfibrilación). Con pulso e inestable: cardioversión sincronizada. Estable: acceso IV, ECG 12 derivaciones y antiarrítmico por indicación médica. Ante la duda entre TSV con aberrancia y TV, tratar como TV.'},
+tors:{w:'Taquicardia ventricular polimorfa sobre un QT largo. Pospotenciales tempranos desencadenan los disparos y el eje de los QRS parece girar alrededor de la línea de base, con amplitud en forma de huso.',c:'Fármacos que prolongan el QT, hipopotasemia, hipomagnesemia, bradicardia, QT largo congénito.',m:'Sin pulso: desfibrilación. Con pulso: magnesio IV, corregir electrolitos y suspender fármacos causales.'},
+vf:{w:'Activación ventricular caótica por múltiples frentes de reentrada. Los miocitos se contraen sin coordinación y no hay gasto cardiaco, por lo que la línea es una onda irregular sin QRS reconocibles. Con el tiempo se vuelve más fina.',c:'IAM, isquemia, TV degenerada, QT largo, electrocución, hipotermia, trastornos electrolíticos.',m:'RCP de alta calidad inmediata y desfibrilación lo antes posible, con pausas mínimas. Después, adrenalina y antiarrítmico según protocolo, y búsqueda de causas reversibles.'},
+asys:{w:'No hay actividad eléctrica ventricular: pérdida de automatismo y conducción. Debe distinguirse de un artefacto: comprobar electrodos y cables, ganancia y una segunda derivación.',c:'Fase final de hipoxia, acidosis, hipovolemia, hipotermia, paro prolongado.',m:'RCP, vía aérea, acceso y adrenalina lo antes posible; buscar causas reversibles. No es desfibrilable.'},
+pea:{w:'Hay actividad eléctrica organizada, pero no hay contracción efectiva o no hay llenado, por lo que no hay pulso. El monitor muestra un ritmo, pero no refleja el estado hemodinámico: por eso la pletismografía es plana.',c:'Las H y las T: hipovolemia, hipoxia, acidosis, alteraciones del potasio, hipotermia, neumotórax a tensión, taponamiento, tóxicos, trombosis coronaria o pulmonar.',m:'RCP, adrenalina precoz y tratamiento de la causa. No es desfibrilable. Palpar siempre el pulso: el monitor no sustituye al paciente.'}};
+const WAVES=`<h3>Anatomía del ECG</h3>
+<h4>Onda P</h4><p>Despolarización de las aurículas, iniciada en el nodo sinusal. Dura menos de 120 ms. Si falta o es anormal, el ritmo no nace en el nodo sinusal (FA, unión, ventricular).</p>
+<h4>Intervalo PR</h4><p>Tiempo desde el inicio de la P hasta el QRS, normalmente 120–200 ms. El impulso se retrasa a propósito en el nodo AV. Alargado: bloqueo AV.</p>
+<h4>Complejo QRS</h4><p>Despolarización rápida de los ventrículos por el sistema His-Purkinje. Estrecho (<120 ms) = conducción normal. Ancho = el impulso no usa la vía rápida (ESV, TV, bloqueo de rama, marcapasos).</p>
+<h4>Segmento ST</h4><p>Ventrículos ya despolarizados, en meseta (fase 2). Normalmente isoeléctrico. Elevado o deprimido sugiere isquemia o lesión.</p>
+<h4>Onda T</h4><p>Repolarización ventricular. Suele ir en la misma dirección que el QRS; invertida o picuda puede indicar isquemia o alteración del potasio.</p>
+<h4>Intervalo QT</h4><p>Sístole eléctrica ventricular. Un QT largo predispone a torsades de pointes.</p>`;
+const HOW=`<h3>Cómo leer un ritmo</h3>
+<ul><li><b>1. Regularidad:</b> compara los intervalos R-R. Irregularmente irregular sugiere FA.</li>
+<li><b>2. Frecuencia:</b> 300 ÷ cuadros grandes entre dos R, o QRS en 6 s × 10.</li>
+<li><b>3. Onda P:</b> ¿hay una P antes de cada QRS y un QRS tras cada P?</li>
+<li><b>4. PR:</b> ¿constante, creciente, largo o variable?</li>
+<li><b>5. QRS:</b> estrecho (<0,12 s) o ancho.</li>
+<li><b>6. ST y T:</b> elevación, depresión, inversión.</li>
+<li><b>7. Paciente:</b> pulso, PA, SpO₂, conciencia y síntomas deciden la conducta.</li></ul>
+<h4>Orientación rápida</h4><ul><li>QRS estrecho y regular, muy rápido: TSV o taquicardia sinusal.</li><li>QRS estrecho e irregular: FA o flutter con conducción variable.</li><li>QRS ancho y regular rápido: TV hasta demostrar lo contrario.</li><li>Lento con P que no conducen: bloqueo AV.</li><li>Sin QRS reconocibles: FV o asistolia; confirmar conexiones y pulso.</li></ul>`;
+const SND=`<h3>Sonidos del monitor</h3>
+<ul><li><b>Tono QRS:</b> un pitido por cada latido detectado. Su tono baja cuando baja la SpO₂, como en los monitores reales.</li>
+<li><b>Alarma de alta prioridad (roja):</b> ráfagas rápidas y agudas de 5 pulsos (asistolia, FV, TV, ausencia de pulso).</li>
+<li><b>Alarma de prioridad media (amarilla):</b> 3 pulsos más graves (FC fuera de límites, SpO₂ baja).</li>
+<li><b>Carga del desfibrilador:</b> tono ascendente y pitido de listo antes del choque.</li></ul>
+<h4>Controles</h4><ul><li>Botón 🔊/🔇 de la barra superior o tecla M: silencia todo.</li><li>Control de volumen en la barra superior.</li><li>Silenciar alarma: pausa las alarmas 2 min.</li><li>Tono QRS y Sonido alarma se activan por separado.</li></ul>
+<p>El navegador exige un primer clic en la página antes de reproducir audio.</p>`;
+let exTab=0;
+function renderEx(){const b=$('exb');if(!b)return;let t='';
+ if(exTab===0){if((quiz&&!revealed)||caseLock)t='<h3>🔒 Explicación oculta</h3><p>Se muestra al terminar la práctica, al responder o al revelar el ritmo.</p>';
+  else{const r=cur,e=EXP[r.id],i=r.info;
+   t=`<h3>${r.name}</h3><span class="pill">${r.grp}</span>
+<h4>Qué se ve en el trazo</h4><ul><li><b>Regularidad:</b> ${i.reg}</li><li><b>Frecuencia:</b> ${i.rate}</li><li><b>Onda P:</b> ${i.p}</li><li><b>PR:</b> ${i.pr}</li><li><b>QRS:</b> ${i.q}</li><li><b>Clave:</b> ${i.n}</li></ul>
+<h4>Por qué se ve así</h4><p>${e.w}</p><h4>Causas frecuentes</h4><p>${e.c}</p><h4>Abordaje prehospitalario (resumen)</h4><p>${e.m}</p>
+<div class="warn">${r.cont||r.id==='pea'?'⚠️ Paro cardiaco o ritmo de paro: confirmar pulso y actuar de inmediato. ':''}Resumen educativo basado en guías generales; seguir siempre el protocolo local y la indicación médica.</div>`}}
+ else t=[0,WAVES,HOW,SND][exTab];
+ b.innerHTML=t;
+ document.querySelectorAll('#exTabs button').forEach(x=>x.classList.toggle('on',+x.dataset.t===exTab))}
+$('exTabs').onclick=e=>{if(e.target.dataset.t===undefined)return;exTab=+e.target.dataset.t;renderEx();$('exb').scrollTop=0};
+$('bEx').onclick=()=>{$('exw').classList.toggle('on');renderEx()};
+$('exX').onclick=()=>$('exw').classList.remove('on');
+$('exMin').onclick=()=>{const b=$('exb'),m=b.style.display==='none';b.style.display=m?'':'none';$('exTabs').style.display=m?'':'none';$('exw').style.height=m?'70vh':'auto'};
+(function(){const w=$('exw'),hd=$('exh');let dx,dy,dr=false;hd.onpointerdown=e=>{if(e.target.tagName==='BUTTON')return;dr=true;const r=w.getBoundingClientRect();dx=e.clientX-r.left;dy=e.clientY-r.top;hd.setPointerCapture(e.pointerId)};
+ hd.onpointermove=e=>{if(!dr)return;w.style.left=Math.max(0,Math.min(innerWidth-100,e.clientX-dx))+'px';w.style.top=Math.max(0,Math.min(innerHeight-40,e.clientY-dy))+'px';w.style.right='auto'};hd.onpointerup=()=>dr=false})();
+
+// Casos clínicos y práctica
+let caseOn=false,caseLock=false,C=null,B=null,cTimer=null;
+const shuf=a=>a.map(x=>[Math.random(),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+const O=(t,ok,fb,x)=>Object.assign({t,ok:!!ok,fb},x||{});
+function setCaseLock(on){caseOn=on;caseLock=on;$('infoBox').style.display=on?'none':'';$('rhy').disabled=on||quiz;$('bRand').disabled=on;$('bShock').disabled=on;renderEx()}
+const _q=$('bQuiz').onclick;$('bQuiz').onclick=function(){if(caseOn){toast('Termine o salga del caso primero');return}_q.apply(this,arguments)};
+function applyEffect(e){if(!e)return;if(e.snd)shockSnd();
+ const go=()=>{if(e.r)setRhythm(e.r,!e.fresh);const m={sp:'sSP',sy:'sSY',di:'sDI',rr:'sRR',co:'sCO'};for(const k in m)if(e[k]!==undefined)$(m[k]).value=e[k];
+  if(e.hr!==undefined&&cur.adj)$('sHR').value=e.hr;readUI();
+  if(e.sy!==undefined){const ok=e.sy>0&&cur.perf;nibp={t:ok?e.sy+'/'+e.di:'---/---',m:ok?'PAM '+Math.round((e.sy+2*e.di)/3):'Sin lectura',time:new Date().toLocaleTimeString('es',{hour:'2-digit',minute:'2-digit'})}}};
+ if(e.pre){setRhythm(e.pre,true);setTimeout(go,e.wait||2000)}else go()}
+const CASES=[
+{title:'Dolor torácico en un hombre de 58 años',lvl:'Intermedio',terr:'inf',start:{r:'stemi',fresh:1,sp:95,sy:100,di:60,rr:20},
+ dispatch:'Hombre de 58 años, fumador e hipertenso, con dolor opresivo retroesternal de 40 min que se irradia al brazo izquierdo, con sudoración y náuseas. Consciente y pálido.',
+ steps:[
+ {q:'Con el ECG de 12 derivaciones (botón 📋), ¿qué territorio está afectado?',h:'Busca las derivaciones con ST elevado y las que muestran el cambio opuesto.',o:[O('Inferior (II, III, aVF)',1,'ST elevado en II, III y aVF con cambios recíprocos en I y aVL: sugiere oclusión de la coronaria derecha.'),O('Anterior (V1–V4)',0,'En V1–V4 no hay elevación significativa.'),O('Pericarditis',0,'En la pericarditis la elevación es difusa y sin cambios recíprocos.'),O('ECG normal',0,'Hay una elevación evidente del ST.')]},
+ {q:'¿Cuál es la conducta inmediata más adecuada?',h:'El tiempo hasta la reperfusión es crítico.',o:[O('Aspirina masticada, acceso IV, prenotificar código IAM y trasladar a un centro con angioplastia',1,'Correcto: aspirina si no hay contraindicación, ECG precoz, prenotificación y traslado directo al centro con ICP.'),O('Esperar resultados de troponina',0,'En el STEMI el diagnóstico es clínico y electrocardiográfico; no se espera a los biomarcadores.'),O('Alta con cita ambulatoria',0,'Es un infarto en evolución con alto riesgo de muerte.'),O('Oxígeno a alto flujo en todos los casos',0,'El oxígeno se reserva para SpO₂ menor de 90 % o dificultad respiratoria.')]},
+ {q:'La PA es 100/60. ¿Qué haces con la nitroglicerina?',h:'Piensa en el ventrículo derecho en el infarto inferior.',o:[O('Evitarla: IAM inferior con posible infarto de VD y PA límite',1,'Los nitratos reducen la precarga y pueden causar hipotensión grave en el infarto de VD.',{l:'Durante el traslado el paciente refiere mareo y se pone más pálido. El ritmo del monitor cambia.',e:{r:'avb3',sy:80,di:50,sp:93,rr:22}}),O('Nitroglicerina sublingual 0,4 mg ahora',0,'Riesgoso con PA 100/60 en IAM inferior.'),O('Betabloqueante IV',0,'Con hipotensión y riesgo de bloqueo AV está contraindicado.'),O('Furosemida IV',0,'No hay signos de congestión que lo justifiquen.')]},
+ {q:'Ahora el monitor muestra otro ritmo con hipotensión. ¿Qué haces?',h:'Compara P y QRS: ¿se relacionan?',o:[O('Bloqueo AV completo: atropina y preparar marcapasos transcutáneo, confirmar captura con el pulso',1,'Las P están disociadas de un QRS lento. En el bloqueo de alto grado la atropina puede ser poco útil, por eso se prepara el marcapasos.',{e:{r:'paced',sy:98,di:60,sp:96,rr:18},l:'Se inicia marcapaseo; hay espigas seguidas de QRS ancho y el pulso aparece.'}),O('Cardioversión sincronizada',0,'No es una taquiarritmia.'),O('Adenosina 6 mg',0,'La adenosina no trata el bloqueo AV.'),O('Solo observar',0,'Hay hipoperfusión: requiere tratamiento.')]}]},
+{title:'Palpitaciones súbitas en una mujer de 27 años',lvl:'Básico',start:{r:'svt',fresh:1,sp:97,sy:118,di:76,rr:20},
+ dispatch:'Mujer de 27 años con palpitaciones de inicio brusco hace 30 min. Ansiosa, consciente, sin dolor torácico ni disnea importante.',
+ steps:[
+ {q:'¿Qué ritmo muestra el monitor?',h:'QRS estrecho, regular y muy rápido.',o:[O('Taquicardia supraventricular',1,'Ritmo muy regular, QRS estrecho, 180/min y sin P visibles.'),O('Fibrilación auricular',0,'En la FA el R-R es irregularmente irregular.'),O('Taquicardia ventricular',0,'El QRS es estrecho, no ancho.'),O('Taquicardia sinusal',0,'La sinusal rara vez supera 150/min y tiene P visibles.')]},
+ {q:'Está estable. ¿Primer paso terapéutico?',h:'Hay una maniobra no farmacológica.',o:[O('Maniobras vagales (Valsalva modificado) y acceso IV',1,'Primera línea en la TSV estable.',{l:'Las maniobras no logran revertir el ritmo: sigue a 180/min y estable.'}),O('Cardioversión inmediata',0,'Se reserva para la inestabilidad.'),O('Amiodarona IV',0,'No es de primera elección en la TSV.'),O('Adenosina 12 mg directa',0,'La dosis inicial es de 6 mg.')]},
+ {q:'Persiste la TSV. ¿Siguiente medida?',h:'Fármaco de vida media ultracorta.',o:[O('Adenosina 6 mg IV en bolo rápido con lavado; 12 mg si no responde',1,'Se administra rápido y en vena proximal. Puede haber una pausa breve y malestar transitorio.',{e:{pre:'asys',wait:2500,r:'nsr',hr:84,sp:99,sy:116,di:74,rr:16},l:'Tras la adenosina hay una pausa breve y luego aparece ritmo sinusal.'}),O('Cardioversión a 360 J',0,'Excesiva y no indicada en un paciente estable.'),O('Verapamilo oral',0,'No es adecuado en la urgencia.'),O('No hacer nada más',0,'La taquicardia persiste.')]},
+ {q:'Ritmo sinusal restablecido. ¿Qué haces?',h:'Piensa en preexcitación.',o:[O('ECG de 12 derivaciones, monitorización y traslado',1,'Hay que documentar el ritmo y buscar preexcitación (WPW).'),O('Retirar el monitor y dar alta en el lugar',0,'Requiere evaluación y registro.'),O('Amiodarona profiláctica',0,'No es una conducta prehospitalaria de rutina.'),O('Repetir adenosina',0,'Ya está en ritmo sinusal.')]}]},
+{title:'Fibrilación auricular con hipotensión',lvl:'Intermedio',start:{r:'afib',fresh:1,hr:150,sp:92,sy:82,di:50,rr:26},
+ dispatch:'Hombre de 72 años con insuficiencia cardiaca, disnea, mareo y dolor torácico. Palpitaciones desde hace 2 horas. Sudoroso y somnoliento.',
+ steps:[
+ {q:'¿Qué ritmo ves?',h:'Observa la regularidad del R-R y la línea base.',o:[O('Fibrilación auricular con respuesta ventricular rápida',1,'R-R irregularmente irregular, sin P y con línea base fibrilatoria.'),O('Flutter 2:1',0,'El flutter 2:1 es regular y tiene dientes de sierra.'),O('TSV',0,'La TSV es muy regular.'),O('Taquicardia sinusal',0,'Hay P en la sinusal y el R-R es regular.')]},
+ {q:'¿Cómo lo clasificas y qué haces?',h:'Hipotensión, dolor torácico y alteración de conciencia.',o:[O('Inestable: cardioversión sincronizada',1,'Hay hipotensión y síntomas por la taquiarritmia: se indica cardioversión eléctrica.'),O('Estable: diltiazem IV',0,'El paciente no está estable.'),O('Adenosina',0,'No convierte la FA.'),O('Observar',0,'El paciente se deteriora.')]},
+ {q:'¿Cómo preparas el choque?',h:'Sync, energía y analgesia/sedación.',o:[O('SYNC activado, 120–200 J bifásico, con sedación si hay conciencia',1,'Se sincroniza con la onda R para evitar el choque sobre la T.',{snd:'shock',e:{pre:'asys',wait:1500,r:'nsr',hr:88,sy:112,di:70,sp:97,rr:18},l:'Tras el choque aparece ritmo sinusal con mejor PA.'}),O('Sin sincronizar a 200 J',0,'Sin sincronía hay riesgo de desencadenar FV.'),O('SYNC a 360 J',0,'Energía excesiva.'),O('Solo oxígeno',0,'No corrige la causa del deterioro.')]},
+ {q:'Tras la conversión, ¿qué sigue?',h:'Reevaluar y documentar.',o:[O('Reevaluar pulso y PA, ECG de 12 derivaciones, monitorizar y trasladar',1,'Se confirma la estabilidad y se informa la hora de inicio de la arritmia.'),O('Suspender la monitorización',0,'Puede recurrir.'),O('Repetir el choque',0,'No hay indicación.'),O('Dejarlo en el domicilio',0,'Requiere evaluación hospitalaria.')]}]},
+{title:'Colapso en un gimnasio (paro presenciado)',lvl:'Avanzado',start:{r:'vf',fresh:1},
+ dispatch:'Hombre de 61 años que cae en un gimnasio. No responde, no respira normalmente y no tiene pulso. Se colocan parches y aparece un trazo en el monitor.',
+ steps:[
+ {q:'¿Qué ritmo es?',h:'No hay QRS reconocibles.',o:[O('Fibrilación ventricular',1,'Onda caótica sin QRS: ritmo desfibrilable en un paciente sin pulso.'),O('Asistolia',0,'En la asistolia la línea es casi plana.'),O('Artefacto de movimiento',0,'Hay paro confirmado: no se descarta como artefacto.'),O('TV con pulso',0,'No hay pulso y el trazo es caótico.')]},
+ {q:'¿Qué haces primero?',h:'Minimiza las pausas.',o:[O('RCP de alta calidad mientras se carga y choque no sincronizado lo antes posible',1,'Compresiones de 5–6 cm a 100–120/min y desfibrilación inmediata.'),O('Intubar primero',0,'La vía aérea no debe retrasar la desfibrilación.'),O('Adrenalina antes del choque',0,'Primero se desfibrila.'),O('Cardioversión sincronizada',0,'En la FV no hay QRS que sincronizar.')]},
+ {q:'¿Con qué modo y energía?',h:'SYNC debe estar apagado.',o:[O('Sin sincronizar, bifásico 120–200 J',1,'Se sigue la energía recomendada por el fabricante.',{snd:'shock',e:{pre:'asys',wait:1500,r:'vf'},l:'Tras el primer choque el monitor sigue mostrando FV.'}),O('Sincronizado a 50 J',0,'Dosis y modo de cardioversión, no de desfibrilación.'),O('Solo RCP sin choque',0,'La FV requiere choque.'),O('Sincronizado a 200 J',0,'En la FV no se sincroniza.')]},
+ {q:'Inmediatamente después del choque:',h:'No se pierde tiempo comprobando el pulso.',o:[O('Reanudar RCP durante 2 min antes de reevaluar el ritmo',1,'Se reanuda la RCP de inmediato y se rota al reanimador cada 2 min.'),O('Comprobar pulso 10 s',0,'Es una pausa innecesaria.'),O('Suspender la RCP',0,'No está indicado.'),O('Esperar 5 min',0,'Retrasa el tratamiento.')]},
+ {q:'Persiste FV tras 2 min. ¿Qué haces?',h:'Segundo choque y fármacos.',o:[O('Segundo choque, RCP, adrenalina 1 mg IV/IO cada 3–5 min; amiodarona tras el 3.er choque',1,'Secuencia de FV refractaria según guías generales.',{snd:'shock',e:{pre:'asys',wait:2000,r:'nsr',hr:96,sy:104,di:62,sp:92,rr:12,co:35},l:'Tras el segundo choque hay ritmo organizado y pulso: retorno de la circulación espontánea.'}),O('Atropina',0,'No tiene indicación en la FV.'),O('Bicarbonato de rutina',0,'No se usa de rutina.'),O('Cardioversión sincronizada',0,'No aplica a la FV.')]},
+ {q:'Hay pulso. ¿Cuidados posparo?',h:'Oxigenación, PA y causa.',o:[O('ECG de 12 derivaciones, SpO₂ 92–98 %, evitar hipotensión e hiperventilación, trasladar a centro con ICP',1,'Se busca causa coronaria y se evita lesión secundaria.'),O('Retirar el oxígeno',0,'Se evita la hipoxia.'),O('Hiperventilar',0,'Reduce el flujo cerebral.'),O('No hacer ECG',0,'El ECG es clave.')]}]},
+{title:'Síncope en una mujer de 79 años',lvl:'Intermedio',start:{r:'avb3',fresh:1,sp:93,sy:74,di:44,rr:20},
+ dispatch:'Mujer de 79 años con síncope y mareo. Toma metoprolol. Pálida, fría, consciente pero confusa.',
+ steps:[
+ {q:'¿Qué ritmo ves?',h:'Compara las P con los QRS.',o:[O('Bloqueo AV completo',1,'Las P regulares no se relacionan con los QRS anchos y lentos.'),O('Bloqueo AV de 1.er grado',0,'En el 1.er grado cada P conduce con PR largo.'),O('FA lenta',0,'Se ven P regulares.'),O('Ritmo sinusal normal',0,'La frecuencia ventricular es muy baja.')]},
+ {q:'Está inestable. ¿Tratamiento inicial?',h:'Medicamento y preparación.',o:[O('Atropina 1 mg IV y preparar marcapasos transcutáneo',1,'Se intenta atropina mientras se prepara el marcapasos.',{l:'Tras 1 mg de atropina no cambia el ritmo.'}),O('Adenosina',0,'No trata el bloqueo AV.'),O('Cardioversión sincronizada',0,'No es una taquiarritmia.'),O('Observar',0,'Hay inestabilidad.')]},
+ {q:'No hay respuesta a la atropina. ¿Qué sigue?',h:'Opciones de segunda línea.',o:[O('Marcapasos transcutáneo con analgesia o infusión de adrenalina/dopamina',1,'Son las alternativas ante bradicardia sintomática refractaria.',{e:{r:'paced',sy:98,di:60,sp:96,rr:18}}),O('Repetir atropina hasta lograr respuesta sin límite',0,'Existe una dosis máxima y es poco efectiva en este bloqueo.'),O('Desfibrilar',0,'Hay pulso.'),O('Retirar el betabloqueante en el sitio y no tratar',0,'Hay que tratar la inestabilidad.')]},
+ {q:'¿Cómo verificas el marcapaseo?',h:'Captura eléctrica y mecánica.',o:[O('Espiga con QRS ancho y pulso palpable que coincide',1,'La captura mecánica se confirma con el pulso.'),O('Solo mirar el monitor',0,'Puede haber captura eléctrica sin pulso.'),O('Retirar los parches',0,'Pierde la estimulación.'),O('Disminuir la frecuencia a 20',0,'Sería insuficiente.')]}]},
+{title:'Paro con ritmo organizado tras una hemorragia',lvl:'Avanzado',start:{r:'pea',fresh:1},
+ dispatch:'Hombre de 45 años con hematemesis masiva que se desploma. No responde ni tiene pulso, pero el monitor muestra complejos anchos lentos.',
+ steps:[
+ {q:'¿Qué ritmo es?',h:'Hay actividad eléctrica, pero no pulso.',o:[O('Actividad eléctrica sin pulso (AESP)',1,'El ECG no equivale a perfusión: sin pulso se trata como paro.'),O('Bradicardia sinusal',0,'No hay pulso.'),O('Asistolia',0,'Hay complejos.'),O('FV',0,'El trazo es organizado.')]},
+ {q:'¿Conducta inicial?',h:'No es desfibrilable.',o:[O('RCP, adrenalina 1 mg lo antes posible y búsqueda de causas',1,'Es el eje del paro no desfibrilable.'),O('Desfibrilar a 200 J',0,'La AESP no es desfibrilable.'),O('Atropina',0,'No se recomienda en el paro.'),O('Marcapasos transcutáneo',0,'No es útil en la AESP.')]},
+ {q:'¿Cuál es la causa más probable?',h:'Piensa en las H y las T.',o:[O('Hipovolemia por hemorragia',1,'La pérdida masiva de sangre reduce el retorno venoso.'),O('Neumotórax a tensión',0,'No hay trauma torácico.'),O('Taponamiento',0,'No hay datos.'),O('Hiperpotasemia',0,'No hay contexto.')]},
+ {q:'¿Cómo tratas la causa?',h:'Reponer volumen y controlar el sangrado.',o:[O('Volumen/sangre, control de la hemorragia y traslado urgente',1,'Se corrige la causa reversible mientras se continúa la reanimación.',{e:{r:'tachy',hr:128,sy:78,di:46,sp:93,rr:14,co:28},l:'Tras la reposición aparece pulso con taquicardia sinusal e hipotensión.'}),O('Solo RCP',0,'La causa debe corregirse.'),O('Diuréticos',0,'Empeorarían la hipovolemia.'),O('Esperar al hospital sin intervenir',0,'Se pierde la ventana.')]}]},
+{title:'Taquicardia con QRS ancho e hipotensión',lvl:'Avanzado',start:{r:'vt',fresh:1,hr:170,sp:92,sy:78,di:46,rr:24,co:32},
+ dispatch:'Hombre de 66 años con infarto previo. Palpitaciones, mareo y debilidad. Está consciente, con pulso rápido y PA 78/46.',
+ steps:[
+ {q:'¿Qué ritmo ves?',h:'QRS ancho y regular.',o:[O('Taquicardia ventricular monomorfa con pulso',1,'QRS ancho, regular y rápido, en un paciente con cicatriz miocárdica.'),O('TSV',0,'El QRS es ancho.'),O('FA',0,'El ritmo es regular.'),O('Torsades',0,'No hay giro de amplitud.')]},
+ {q:'Está inestable. ¿Tratamiento?',h:'Choque con sincronía.',o:[O('Cardioversión sincronizada con sedación si es posible',1,'Con pulso e inestabilidad se prefiere la cardioversión.'),O('Desfibrilación sin sincronizar',0,'Se reserva para el paciente sin pulso.'),O('Adenosina',0,'No es adecuada en el QRS ancho inestable.'),O('RCP inmediata',0,'Tiene pulso.')]},
+ {q:'¿Con qué energía inicias?',h:'Energía inicial.',o:[O('SYNC, 100 J bifásico y aumentar si persiste',1,'Dosis inicial razonable en TV monomorfa.',{snd:'shock',e:{pre:'asys',wait:1200,r:'nsr',hr:80,sy:110,di:70,sp:96,rr:16},l:'Tras el choque aparece ritmo sinusal.'}),O('360 J sin sincronizar',0,'Excesivo y sin sincronía.'),O('10 J',0,'Insuficiente.'),O('50 J sin SYNC',0,'Debe sincronizarse.')]},
+ {q:'Tras la conversión:',h:'Prevenir recurrencia.',o:[O('ECG de 12 derivaciones, antiarrítmico por indicación médica, electrolitos y traslado',1,'Se busca causa y se previene la recurrencia.'),O('Retirar monitor',0,'Puede recurrir.'),O('Alta',0,'Requiere evaluación.'),O('Atropina',0,'No indicada.')]}]},
+{title:'Línea plana en una mujer de 82 años',lvl:'Básico',start:{r:'asys',fresh:1},
+ dispatch:'Mujer de 82 años hallada inconsciente en su casa, sin respiración ni pulso. Se colocan electrodos y el monitor muestra una línea casi plana.',
+ steps:[
+ {q:'Antes de confirmar asistolia, ¿qué compruebas?',h:'Una línea plana también puede ser un fallo técnico.',o:[O('Electrodos, cables, ganancia y otra derivación',1,'Se descartan fallos técnicos antes de diagnosticar asistolia.'),O('Desfibrilar de inmediato',0,'La asistolia no es desfibrilable.'),O('Administrar atropina',0,'No se recomienda.'),O('Declarar el fallecimiento',0,'Primero se confirma y se sigue el protocolo.')]},
+ {q:'Asistolia confirmada. ¿Conducta?',h:'RCP y fármaco precoz.',o:[O('RCP, vía aérea, acceso IV/IO y adrenalina 1 mg lo antes posible; no desfibrilar',1,'Es el manejo del paro no desfibrilable.'),O('Choque de 200 J',0,'No es desfibrilable.'),O('Marcapasos transcutáneo',0,'No ha mostrado beneficio en la asistolia.'),O('Cardioversión',0,'No aplica.')]},
+ {q:'¿Cuándo se plantea suspender?',h:'Criterios y comunicación.',o:[O('Tras descartar causas reversibles y según protocolo, directivas anticipadas y control médico',1,'La decisión sigue el protocolo local y la dirección médica.'),O('Cuando el equipo se canse',0,'No es un criterio clínico.'),O('A los 2 minutos',0,'Es demasiado pronto.'),O('Nunca',0,'Existen criterios de suspensión.')]}]},
+{title:'Fiebre y confusión en una mujer de 70 años',lvl:'Básico',start:{r:'tachy',fresh:1,hr:138,sp:94,sy:88,di:50,rr:28,co:28},
+ dispatch:'Mujer de 70 años con fiebre y tos desde hace 3 días, confusa, piel caliente y respiración rápida.',
+ steps:[
+ {q:'¿Qué ritmo ves?',h:'Hay P y el R-R es regular.',o:[O('Taquicardia sinusal',1,'Ritmo regular con P, en respuesta a un estrés.'),O('TSV',0,'La TSV es más rápida y sin P visibles.'),O('FA',0,'El R-R es regular.'),O('TV',0,'El QRS es estrecho.')]},
+ {q:'¿Cardiovertir?',h:'Es una respuesta fisiológica.',o:[O('No: tratar la causa (oxígeno, líquidos, antibiótico)',1,'La taquicardia es compensadora; cardiovertir es peligroso e inútil.'),O('Sí, sincronizada a 100 J',0,'No está indicado.'),O('Adenosina',0,'No trata la causa.'),O('Betabloqueante IV',0,'Puede empeorar la hipotensión.')]},
+ {q:'¿Qué hallazgo sugiere sepsis?',h:'Signos de hipoperfusión e infección.',o:[O('Fiebre, taquipnea, hipotensión y alteración de conciencia',1,'Prenotificar alerta de sepsis y trasladar.'),O('Solo la frecuencia cardiaca',0,'No es específica.'),O('Ritmo sinusal',0,'No indica ausencia de sepsis.'),O('SpO₂ de 100 %',0,'No es el hallazgo clave.')]}]}
+];
+CASES.push(
+{title:'Dolor torácico anterior que termina en paro',lvl:'Avanzado',terr:'ant',start:{r:'stemi',fresh:1,hr:96,sp:94,sy:110,di:70,rr:22},
+ dispatch:'Hombre de 52 años con dolor opresivo de 1 hora, sudoroso, que refiere antecedente de tabaquismo. Consciente.',
+ steps:[
+ {q:'Con el ECG de 12 derivaciones, ¿qué territorio está afectado?',h:'Mira V1–V4.',o:[O('Anterior (V1–V4)',1,'ST elevado en las precordiales anteriores: sugiere oclusión de la descendente anterior.'),O('Inferior (II, III, aVF)',0,'No es la zona con elevación.'),O('Pericarditis',0,'Aquí la elevación es localizada.'),O('Normal',0,'Hay elevación del ST.')]},
+ {q:'¿Conducta inmediata?',h:'Reperfusión.',o:[O('Aspirina, acceso IV, pads colocados, prenotificar código IAM y traslado a centro con ICP',1,'Se prepara además la desfibrilación por el riesgo arrítmico del infarto anterior.',{l:'En camino al hospital el paciente se queja de mareo y pierde la conciencia. El monitor cambia.',e:{r:'vf',sp:0,sy:0,di:0,rr:0,co:12}}),O('Esperar al hospital sin tratar',0,'Es un STEMI en evolución.'),O('Nitroglicerina y alta',0,'No es una conducta aceptable.'),O('Solo oxígeno',0,'No es suficiente.')]},
+ {q:'El paciente no responde y el monitor muestra un trazo caótico. ¿Qué haces?',h:'Paro presenciado en ritmo desfibrilable.',o:[O('RCP y choque inmediato sin sincronizar',1,'La FV se trata con desfibrilación precoz.',{snd:'shock',e:{pre:'asys',wait:1800,r:'nsr',hr:100,sy:98,di:60,sp:90,rr:10,co:34},l:'Tras el choque aparece ritmo organizado con pulso.'}),O('Cardioversión sincronizada',0,'En la FV no se sincroniza.'),O('Adenosina',0,'No tiene papel en la FV.'),O('Intubar y esperar',0,'Retrasa el choque.')]},
+ {q:'Con pulso recuperado, ¿qué priorizas?',h:'Cuidados posparo.',o:[O('ECG de 12 derivaciones, oxigenación adecuada, evitar hipotensión y traslado directo a ICP',1,'La causa es coronaria y requiere reperfusión.'),O('Sedar y observar',0,'Hay riesgo de recurrencia.'),O('Suspender la monitorización',0,'Puede recurrir la FV.'),O('Hiperventilar',0,'Reduce el flujo cerebral.')]}]},
+{title:'Debilidad en un paciente en diálisis',lvl:'Intermedio',start:{r:'hyperk',fresh:1,sp:96,sy:100,di:60,rr:18},
+ dispatch:'Hombre de 60 años con insuficiencia renal que omitió la última diálisis. Debilidad muscular, náuseas y palpitaciones.',
+ steps:[
+ {q:'¿Qué hallazgo explica el cuadro en el monitor?',h:'Observa la T y el QRS.',o:[O('Hiperpotasemia: T picudas, P aplanada y QRS ancho',1,'La T alta y simétrica sugiere exceso de potasio en este contexto.'),O('TV monomorfa',0,'El ritmo es regular con P.'),O('Pericarditis',0,'No hay elevación difusa del ST.'),O('Hipotermia',0,'No hay onda J.')]},
+ {q:'¿Primera medida con riesgo arrítmico?',h:'Estabilizar la membrana.',o:[O('Calcio IV (gluconato o cloruro) bajo protocolo',1,'El calcio antagoniza el efecto del potasio sobre el miocardio.'),O('Digoxina',0,'Empeora el cuadro.'),O('Más potasio',0,'Sería peligroso.'),O('Betabloqueante',0,'No está indicado.')]},
+ {q:'¿Qué más puedes hacer?',h:'Desplazar potasio al interior de la célula.',o:[O('Salbutamol nebulizado a dosis altas, bicarbonato si hay acidosis y traslado para diálisis',1,'Reduce el potasio sérico transitoriamente mientras se prepara el tratamiento definitivo.',{e:{r:'nsr',hr:78,sp:98,sy:112,di:70,rr:16},l:'Tras el calcio y el salbutamol, el QRS se estrecha y las T pierden altura.'}),O('Diuréticos ahorradores de potasio',0,'Retienen potasio.'),O('Suero con potasio',0,'Contraindicado.'),O('No tratar',0,'El riesgo de FV es alto.')]}]},
+{title:'Frecuencia fija de 150 lpm',lvl:'Intermedio',start:{r:'flut2',fresh:1,sp:95,sy:108,di:68,rr:22},
+ dispatch:'Mujer de 68 años con palpitaciones y disnea leve. PA 108/68, consciente, sin dolor torácico.',
+ steps:[
+ {q:'¿Qué ritmo y por qué se sospecha?',h:'Regular y fijo en 150.',o:[O('Flutter 2:1: ritmo regular y FC fija cercana a 150',1,'Los 300 impulsos auriculares se bloquean 2:1 en el nodo AV.'),O('Fibrilación auricular',0,'En la FA el R-R es irregular.'),O('Taquicardia sinusal',0,'La sinusal varía con el esfuerzo y no es fija.'),O('Bigeminismo',0,'No hay latidos prematuros.')]},
+ {q:'Está estable. ¿Cómo la manejas?',h:'Evalúa estabilidad.',o:[O('Monitorizar, oxígeno si hipoxemia, control de frecuencia por indicación médica y traslado',1,'Paciente estable: no se requiere choque.'),O('Cardioversión a 360 J',0,'Excesiva y no indicada.'),O('Atropina',0,'Empeoraría la taquicardia.'),O('Desfibrilación sin sincronizar',0,'No está indicada.')]},
+ {q:'Si se volviera inestable:',h:'Tratamiento eléctrico.',o:[O('Cardioversión sincronizada con energía baja (50–100 J)',1,'El flutter responde a energías bajas.'),O('RCP',0,'Tiene pulso.'),O('Choque no sincronizado de 200 J',0,'Se debe sincronizar.'),O('Amiodarona oral',0,'No es adecuada en la inestabilidad.')]}]},
+{title:'Síncope y pausas en un adulto mayor',lvl:'Intermedio',start:{r:'spause',fresh:1,sp:96,sy:105,di:65,rr:16},
+ dispatch:'Hombre de 77 años con episodios de mareo y un síncope breve. En el monitor se observan pausas.',
+ steps:[
+ {q:'¿Qué ves?',h:'Un intervalo sin P ni QRS.',o:[O('Pausas sinusales: falta P y QRS durante más de 2–3 s',1,'Sugiere disfunción del nodo sinusal.'),O('Bloqueo AV completo',0,'No hay P sin QRS durante la pausa.'),O('Taquicardia ventricular',0,'No hay QRS ancho rápido.'),O('Fibrilación ventricular',0,'El trazo es organizado.')]},
+ {q:'¿Qué relación tienen con el síncope?',h:'Hipoperfusión transitoria.',o:[O('La pausa larga reduce el gasto cerebral y causa el síncope',1,'Es una causa arrítmica de síncope: se considera de alto riesgo.'),O('Son un hallazgo sin importancia',0,'El síncope arrítmico es de riesgo.'),O('Indican hipertermia',0,'No tiene relación.'),O('Solo ocurren en atletas',0,'No es el caso.')]},
+ {q:'¿Conducta prehospitalaria?',h:'Monitorizar y estar preparado.',o:[O('Monitorización continua, acceso IV, pads/marcapasos disponibles, atropina si hay hipoperfusión y traslado',1,'Se prepara el tratamiento si las pausas causan inestabilidad.'),O('Alta en el domicilio',0,'Es un síncope de riesgo.'),O('Betabloqueante',0,'Empeoraría las pausas.'),O('Cardioversión',0,'No es una taquiarritmia.')]}]},
+{title:'Palpitaciones en un joven con onda delta',lvl:'Intermedio',start:{r:'wpw',fresh:1,sp:99,sy:120,di:76,rr:16},
+ dispatch:'Hombre de 22 años deportista con palpitaciones esporádicas. Ahora está asintomático y estable.',
+ steps:[
+ {q:'¿Qué patrón caracteriza este ECG?',h:'PR corto y QRS con inicio empastado.',o:[O('Preexcitación (WPW): PR corto y onda delta',1,'Una vía accesoria activa el ventrículo antes de lo normal.'),O('Bloqueo AV de primer grado',0,'En el BAV 1 el PR es largo.'),O('Hiperpotasemia',0,'No hay T picudas.'),O('BRD',0,'No hay rSR en V1.')]},
+ {q:'Si presenta FA rápida con QRS ancho irregular, ¿qué fármacos se evitan?',h:'Los que bloquean el nodo AV.',o:[O('Adenosina, verapamilo, diltiazem, betabloqueantes y digoxina',1,'Pueden acelerar la conducción por la vía accesoria y provocar FV.'),O('Procainamida',0,'Es una opción usada en este contexto.'),O('Cardioversión eléctrica',0,'Es opción en la inestabilidad.'),O('Oxígeno',0,'No está contraindicado.')]},
+ {q:'Ahora que está estable, ¿qué haces?',h:'Registro y derivación.',o:[O('Monitorizar, ECG de 12 derivaciones y derivar para estudio cardiológico',1,'Requiere evaluación por cardiología/electrofisiología.'),O('Dar de alta sin ECG',0,'Se debe documentar el hallazgo.'),O('Adenosina profiláctica',0,'No está indicada.'),O('Cardioversión programada',0,'No está indicada.')]}]},
+{title:'Dolor torácico con BRI',lvl:'Avanzado',start:{r:'lbbb',fresh:1,sp:95,sy:150,di:90,rr:20},
+ dispatch:'Mujer de 65 años con dolor retroesternal desde hace 90 min. Diabética e hipertensa. El ECG muestra QRS ancho.',
+ steps:[
+ {q:'¿Qué ritmo/morfología ves?',h:'QRS ancho precedido por P.',o:[O('Ritmo sinusal con bloqueo de rama izquierda',1,'Hay P antes de cada QRS ancho y regular.'),O('TV',0,'En la TV no hay P conducidas y es rápida.'),O('Marcapasos',0,'No se ven espigas.'),O('FA',0,'El ritmo es regular.')]},
+ {q:'¿Cómo interpretas el BRI con dolor torácico?',h:'El BRI dificulta el ST.',o:[O('No descarta infarto: aplicar criterios de Sgarbossa, comparar con ECG previo y tratar como posible SCA',1,'El BRI puede enmascarar un STEMI.'),O('Es un hallazgo benigno y se descarta infarto',0,'Es un error frecuente.'),O('Es diagnóstico de pericarditis',0,'No lo es.'),O('Requiere cardioversión',0,'No es una arritmia.')]},
+ {q:'¿Qué haces?',h:'Tratar como posible SCA.',o:[O('Aspirina, acceso IV, monitor, prenotificar y trasladar a un centro con ICP',1,'La sospecha clínica justifica el abordaje de SCA.'),O('Alta con analgésicos',0,'No es segura.'),O('Betabloqueante IV inmediato',0,'No es una prioridad y puede ser perjudicial.'),O('Esperar 24 h',0,'Retrasa el tratamiento.')]}]},
+{title:'Hombre rescatado de un río helado',lvl:'Intermedio',start:{r:'hypoth',fresh:1,sp:92,sy:80,di:50,rr:8,co:28},
+ dispatch:'Hombre de 40 años rescatado tras inmersión en agua fría. Somnoliento, tiritando, piel fría.',
+ steps:[
+ {q:'¿Qué sugiere este trazo?',h:'Una melladura tras el QRS y bradicardia.',o:[O('Hipotermia con onda J de Osborn y bradicardia',1,'La onda J es característica de la hipotermia.'),O('STEMI',0,'No hay elevación localizada.'),O('Hiperpotasemia',0,'No hay T picudas.'),O('Taquicardia sinusal',0,'La frecuencia es baja.')]},
+ {q:'¿Cómo lo manejas?',h:'Manipulación delicada.',o:[O('Retirar ropa mojada, aislar del frío, recalentar y mover con delicadeza',1,'El corazón frío es irritable: los movimientos bruscos pueden causar FV.'),O('Masaje vigoroso de extremidades',0,'Puede desencadenar arritmias.'),O('Alcohol para entrar en calor',0,'Empeora la pérdida de calor.'),O('Esperar sin hacer nada',0,'El recalentamiento es prioritario.')]},
+ {q:'Si entra en FV:',h:'Protocolo de hipotermia grave.',o:[O('RCP, desfibrilación y recalentamiento según el protocolo de hipotermia; traslado a centro de referencia',1,'Se sigue el protocolo específico y se continúa durante el recalentamiento.',{e:{r:'nsr',hr:60,sp:96,sy:98,di:60,rr:12}}),O('No actuar porque está frío',0,'No hay muerte hasta recalentar y reevaluar.'),O('Atropina',0,'No es de elección.'),O('Suspender de inmediato',0,'No se suspende en hipotermia.')]}]},
+{title:'Palpitaciones tras bebidas energéticas',lvl:'Básico',start:{r:'trig',fresh:1,sp:98,sy:125,di:80,rr:16},
+ dispatch:'Joven de 24 años con palpitaciones y sensación de latidos saltados después de varias bebidas energéticas y café.',
+ steps:[
+ {q:'¿Qué patrón se repite?',h:'Dos normales y uno prematuro.',o:[O('Trigeminismo ventricular: una ESV cada tres latidos',1,'El patrón de tres se repite con QRS ancho cada tercer latido.'),O('Bigeminismo',0,'En el bigeminismo es una ESV cada dos latidos.'),O('FA',0,'No es irregularmente irregular.'),O('TSV',0,'La frecuencia no es rápida.')]},
+ {q:'¿Cuál es la causa más probable?',h:'Tóxico/estimulante.',o:[O('Estimulantes (cafeína) y estrés',1,'Pueden aumentar la excitabilidad ventricular.'),O('Hipotermia',0,'No hay datos.'),O('Hiperpotasemia',0,'No hay datos.'),O('Digoxina',0,'No hay antecedente.')]},
+ {q:'¿Conducta?',h:'Estable.',o:[O('Evitar estimulantes, observar, monitorizar y trasladar si hay síntomas o salvas',1,'No se usan antiarrítmicos de rutina.'),O('Cardioversión',0,'No hay inestabilidad.'),O('Amiodarona IV',0,'No es necesaria.'),O('Desfibrilación',0,'Tiene pulso.')]}]},
+{title:'Salvas de TV en una miocardiopatía',lvl:'Intermedio',start:{r:'nsvt',fresh:1,sp:96,sy:105,di:65,rr:16},
+ dispatch:'Mujer de 58 años con miocardiopatía dilatada y mareos breves. El monitor muestra salvas de taquicardia.',
+ steps:[
+ {q:'¿Qué ves?',h:'Salvas que terminan solas.',o:[O('TV no sostenida: salvas ventriculares autolimitadas',1,'Tres o más latidos ventriculares que duran menos de 30 s.'),O('FV',0,'El ritmo vuelve a la normalidad entre salvas.'),O('FA',0,'No hay línea base fibrilatoria.'),O('Bloqueo AV',0,'No hay P sin QRS.')]},
+ {q:'Entre salvas está estable. ¿Qué haces?',h:'Vigilar y corregir.',o:[O('Monitorizar, oxígeno si hipoxemia, acceso IV, corregir electrolitos y trasladar',1,'Se previene la progresión a una arritmia sostenida.'),O('Cardioversión inmediata',0,'Se reserva para la TV sostenida inestable.'),O('Desfibrilar',0,'Tiene pulso.'),O('Dejar sin monitor',0,'Es de riesgo.')]},
+ {q:'Si la TV se vuelve sostenida con hipotensión:',h:'Con pulso e inestable.',o:[O('Cardioversión sincronizada',1,'Es el tratamiento de la TV inestable con pulso.',{snd:'shock',e:{pre:'asys',wait:1200,r:'nsr',hr:78,sy:110,di:70}}),O('Atropina',0,'No tiene indicación.'),O('RCP inmediata',0,'Tiene pulso.'),O('Adenosina',0,'No es adecuada en QRS ancho inestable.')]}]},
+{title:'QT largo y síncope con paro',lvl:'Avanzado',start:{r:'lqt',fresh:1,hr:55,sp:96,sy:120,di:76},
+ dispatch:'Mujer de 45 años en tratamiento con un antibiótico macrólido y diuréticos. Mareo y palpitaciones. Presenta náuseas y vómitos desde ayer.',
+ steps:[
+ {q:'¿Qué riesgo sugiere este ECG?',h:'T tardía y QT largo.',o:[O('QT largo: riesgo de torsades de pointes',1,'Los fármacos y los trastornos electrolíticos prolongan la repolarización.',{l:'De repente cae al suelo. El monitor muestra un trazo con complejos de amplitud variable.',e:{r:'tors',sp:0,sy:0,di:0,rr:0,co:15}}),O('IAM inferior',0,'No hay elevación localizada del ST.'),O('Pericarditis',0,'No hay elevación difusa del ST.'),O('BAV de 3.er grado',0,'No hay disociación AV.')]},
+ {q:'¿Qué ritmo es el actual y cómo se trata sin pulso?',h:'Huso: amplitud que se modula.',o:[O('Torsades de pointes sin pulso: RCP y desfibrilación sin sincronizar',1,'Es una TV polimorfa: se desfibrila como FV.',{snd:'shock',e:{pre:'asys',wait:1800,r:'lqt',hr:70,sy:100,di:60,sp:92,rr:10,co:34},l:'Hay ritmo organizado y pulso tras el choque.'}),O('Cardioversión sincronizada',0,'En el paro no se sincroniza.'),O('Amiodarona antes del choque',0,'La amiodarona empeora el QT.'),O('Adenosina',0,'No está indicada.')]},
+ {q:'Tras recuperar el pulso, ¿qué fármaco ayuda a prevenir recurrencias?',h:'Electrolito.',o:[O('Sulfato de magnesio IV, corregir potasio y suspender fármacos que alargan el QT',1,'El magnesio suprime las torsades.'),O('Más macrólido',0,'Es el desencadenante.'),O('Amiodarona',0,'Puede prolongar aún más el QT.'),O('Nada',0,'El riesgo de recurrencia es alto.')]}]},
+{title:'Trauma torácico con paro',lvl:'Avanzado',start:{r:'pea',fresh:1},
+ dispatch:'Hombre de 30 años con herida torácica por arma blanca, disnea intensa y colapso. Sin pulso; el monitor muestra complejos anchos.',
+ steps:[
+ {q:'¿Qué ritmo ves?',h:'Hay ECG, pero no pulso.',o:[O('AESP',1,'Ritmo organizado sin pulso.'),O('FV',0,'Hay complejos organizados.'),O('Asistolia',0,'Hay actividad eléctrica.'),O('TV con pulso',0,'No hay pulso.')]},
+ {q:'¿Causa reversible más probable?',h:'Trauma torácico, ruidos disminuidos, desviación traqueal.',o:[O('Neumotórax a tensión',1,'Es una causa reversible clásica en el trauma torácico.'),O('Hiperpotasemia',0,'No hay datos.'),O('Hipotermia',0,'No hay datos.'),O('Intoxicación',0,'No hay datos.')]},
+ {q:'¿Qué haces?',h:'Descompresión.',o:[O('RCP y descompresión torácica inmediata (aguja o digital)',1,'Alivia la presión que impide el retorno venoso.',{e:{r:'tachy',hr:125,sy:82,di:50,sp:90,rr:28,co:28},l:'Tras la descompresión sale aire, aparece pulso y mejora la saturación.'}),O('Desfibrilar',0,'La AESP no es desfibrilable.'),O('Atropina',0,'No es útil.'),O('Esperar al hospital',0,'Se pierde la ventana terapéutica.')]}]},
+{title:'Paciente terminal sin pulso',lvl:'Intermedio',start:{r:'agonal',fresh:1},
+ dispatch:'Mujer de 85 años con enfermedad terminal hallada en su cama. Sin respuesta y sin respiración normal. Monitor con complejos lentos y anchos.',
+ steps:[
+ {q:'¿Qué interpretas?',h:'Complejos lentos e irregulares.',o:[O('Ritmo agónico: paro cardiaco sin pulso',1,'No hay perfusión efectiva.'),O('Bradicardia sinusal',0,'No hay P ni pulso.'),O('RIVA estable',0,'No hay pulso.'),O('Artefacto',0,'Es un ritmo real, pero sin pulso.')]},
+ {q:'¿Qué verificas antes de iniciar maniobras?',h:'Voluntades.',o:[O('Directivas anticipadas o documento de no reanimación',1,'Se respeta la voluntad del paciente si existe.'),O('Nada, se inicia siempre',0,'Debe consultarse si hay documentación.'),O('El color de la piel',0,'No es un criterio.'),O('La hora del día',0,'No es un criterio.')]},
+ {q:'Si no hay directivas ni signos de muerte evidente:',h:'Reanimar.',o:[O('Iniciar RCP, adrenalina y buscar causas reversibles; comunicar con control médico',1,'Se actúa como un paro no desfibrilable según el protocolo.'),O('No hacer nada',0,'Se debe reanimar si no hay limitaciones.'),O('Desfibrilar',0,'El ritmo no es desfibrilable.'),O('Marcapasos',0,'No está indicado.')]}]},
+{title:'Dolor pleurítico tras una gripe',lvl:'Básico',start:{r:'pericard',fresh:1,sp:97,sy:125,di:78,rr:18},
+ dispatch:'Hombre de 30 años con dolor torácico punzante que empeora al inspirar y mejora al inclinarse hacia delante. Gripe hace 1 semana.',
+ steps:[
+ {q:'¿Qué hallazgo ECG sugiere pericarditis?',h:'Elevación difusa.',o:[O('ST cóncavo difuso con descenso del PR y sin cambios recíprocos',1,'Es el patrón típico de la pericarditis.'),O('ST elevado localizado con espejo',0,'Eso sugiere STEMI.'),O('ST deprimido localizado',0,'Es isquemia.'),O('QRS muy ancho',0,'No es lo típico.')]},
+ {q:'¿Qué evitas?',h:'No es una oclusión coronaria.',o:[O('Fibrinolíticos y anticoagulantes sin confirmar el diagnóstico',1,'En la pericarditis pueden causar hemopericardio.'),O('Monitorización',0,'Se debe hacer.'),O('Analgesia',0,'Está indicada por protocolo.'),O('Traslado',0,'Es necesario.')]},
+ {q:'¿Qué complicación vigilas?',h:'Líquido pericárdico.',o:[O('Taponamiento: hipotensión, ingurgitación yugular y ruidos apagados',1,'Es la complicación más temida.'),O('Gota',0,'No es relevante.'),O('Neumotórax en todos',0,'No es la complicación típica.'),O('Hipoglucemia',0,'No está relacionada.')]}]},
+{title:'Dolor torácico con depresión del ST',lvl:'Intermedio',start:{r:'isch',fresh:1,sp:94,sy:150,di:90,rr:20},
+ dispatch:'Hombre de 63 años con dolor opresivo intermitente de 2 horas. Hipertenso. El ECG no muestra elevación del ST.',
+ steps:[
+ {q:'¿Qué patrón ves?',h:'ST por debajo de la línea.',o:[O('Depresión del ST y T invertida: isquemia (SCASEST)',1,'Sugiere isquemia subendocárdica.'),O('STEMI inferior',0,'No hay elevación.'),O('Pericarditis',0,'No es difusa y elevada.'),O('BRI',0,'El QRS es estrecho.')]},
+ {q:'¿Qué NO está indicado?',h:'Reperfusión en SCASEST.',o:[O('Fibrinólisis',1,'No beneficia al SCASEST y puede dañar.'),O('Aspirina',0,'Sí está indicada.'),O('Monitorización',0,'Sí está indicada.'),O('ECG seriados',0,'Sí están indicados.')]},
+ {q:'¿Conducta?',h:'Riesgo alto.',o:[O('Aspirina, acceso IV, ECG seriados y traslado a un centro con cardiología',1,'El SCASEST puede evolucionar a infarto.'),O('Alta con cita',0,'Es un cuadro de riesgo.'),O('Sedar',0,'No es una indicación.'),O('Diurético',0,'No hay congestión.')]}]},
+{title:'Disnea en un paciente con EPOC',lvl:'Intermedio',start:{r:'mat',fresh:1,hr:125,sp:88,sy:130,di:82,rr:28},
+ dispatch:'Hombre de 70 años con EPOC grave, tos y disnea progresiva. Taquipneico con SpO₂ de 88 %. El pulso es irregular.',
+ steps:[
+ {q:'¿Qué ritmo irregular ves?',h:'P de varias formas.',o:[O('Taquicardia auricular multifocal: al menos 3 morfologías de P',1,'Irregular con P de formas distintas.'),O('FA',0,'En la FA no hay P visibles.'),O('Flutter',0,'No hay dientes de sierra.'),O('TSV',0,'No es regular.')]},
+ {q:'¿Cuál es la causa principal a tratar?',h:'Respiratoria.',o:[O('La hipoxia y la enfermedad pulmonar: broncodilatadores y oxígeno controlado',1,'La arritmia suele resolverse al tratar la causa.'),O('Cardioversión',0,'No es eficaz en la TAM.'),O('Adenosina',0,'No suele ser efectiva.'),O('Betabloqueante',0,'Puede empeorar el broncoespasmo.')]},
+ {q:'¿Qué evitas?',h:'No es una arritmia por reentrada.',o:[O('Cardioversión eléctrica: es ineficaz',1,'El mecanismo es automático; el choque no sirve.',{e:{r:'nsr',hr:98,sp:93,sy:128,di:80,rr:22},l:'Tras broncodilatadores y oxígeno, el ritmo se regulariza.'}),O('Oxígeno controlado',0,'Está indicado.'),O('Broncodilatadores',0,'Están indicados.'),O('Monitorización',0,'Está indicada.')]}]}
+);
+
+function dragify(w,hd){let dx,dy,dr=false;hd.onpointerdown=e=>{if(e.target.tagName==='BUTTON')return;dr=true;const r=w.getBoundingClientRect();dx=e.clientX-r.left;dy=e.clientY-r.top;hd.setPointerCapture(e.pointerId)};
+ hd.onpointermove=e=>{if(!dr)return;w.style.left=Math.max(0,Math.min(innerWidth-100,e.clientX-dx))+'px';w.style.top=Math.max(0,Math.min(innerHeight-40,e.clientY-dy))+'px';w.style.right='auto'};hd.onpointerup=()=>dr=false}
+dragify($('cw'),$('cwh'));
+$('cwX').onclick=()=>$('cw').classList.remove('on');
+$('cwMin').onclick=()=>{const b=$('cwb'),m=b.style.display==='none';b.style.display=m?'':'none';$('cw').style.height=m?'70vh':'auto'};
+$('bCase').onclick=()=>{$('cw').classList.add('on');renderCase()};
+function exitPractice(){clearInterval(cTimer);if(B)clearInterval(B.iv);C=null;B=null;setCaseLock(false);renderCase()}
+function startCase(i){if(quiz){toast('Salga del modo quiz primero');return}const cs=CASES[i];
+ C={i,s:0,score:0,max:cs.steps.length*10,log:[],t0:Date.now(),wrong:[],solved:null,fb:null,ord:null,first:[],hint:false,done:false};
+ setCaseLock(true);S.terr=cs.terr||'inf';applyEffect(Object.assign({},cs.start));
+ clearInterval(cTimer);cTimer=setInterval(()=>{const el=$('cT');if(el&&C&&!C.done){const s=Math.floor((Date.now()-C.t0)/1000);el.textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}},1000);renderCase()}
+function startBlitz(){if(quiz){toast('Salga del modo quiz primero');return}B={i:0,n:10,score:0,miss:[],used:[],rem:20,ans:null,done:false,t0:Date.now()};setCaseLock(true);nextBlitz()}
+function nextBlitz(){if(B.i>=B.n){B.done=true;clearInterval(B.iv);setCaseLock(false);histAdd({type:'Reto relámpago',name:'10 ritmos al azar',score:B.score,max:B.n*30,time:Math.floor((Date.now()-B.t0)/1000),det:B.miss.map(id=>'Fallado: '+R[id].name)});renderCase();return}
+ const pool=order.filter(x=>!B.used.includes(x)),id=pool[Math.floor(Math.random()*pool.length)];B.used.push(id);B.id=id;setRhythm(id);
+ const ids=order.filter(x=>x!==id);let o=[id];while(o.length<4){const c=ids[Math.floor(Math.random()*ids.length)];if(!o.includes(c))o.push(c)}B.opts=shuf(o);B.rem=20;B.ans=null;
+ clearInterval(B.iv);B.iv=setInterval(()=>{B.rem--;const el=$('bT');if(el)el.textContent=B.rem;if(B.rem<=0)answerBlitz('timeout')},1000);renderCase()}
+function answerBlitz(id){if(!B||B.ans!==null)return;clearInterval(B.iv);B.ans=id;const ok=id===B.id;if(ok){B.score+=10+B.rem;tone(1000,.12,.15)}else{B.miss.push(B.id);tone(300,.25,.12,'square')}
+ renderCase();setTimeout(()=>{if(B){B.i++;nextBlitz()}},2000)}
+function pickOpt(k){const cs=CASES[C.i],st=cs.steps[C.s];if(C.solved!==null)return;const op=st.o[k];
+ if(op.ok){let pts=C.wrong.length===0?10:C.wrong.length===1?5:0;if(C.hint)pts=Math.max(0,pts-2);C.score+=pts;C.first.push(C.wrong.length===0&&!C.hint);C.solved=k;C.fb={ok:1,t:op.fb};tone(1000,.12,.14);if(op.l)C.log.push(op.l);applyEffect(op.e)}
+ else{C.wrong.push(k);C.fb={ok:0,t:op.fb};tone(300,.25,.12,'square')}
+ renderCase()}
+function nextStep(){const cs=CASES[C.i];if(C.s+1>=cs.steps.length){C.done=true;clearInterval(cTimer);setCaseLock(false);histAdd({type:'Caso clínico',name:cs.title,score:C.score,max:C.max,time:Math.floor((Date.now()-C.t0)/1000),det:cs.steps.map((st,i)=>(C.first[i]?'OK: ':'Con errores: ')+st.q)})}else{C.s++;C.wrong=[];C.solved=null;C.fb=null;C.ord=null;C.hint=false}renderCase()}
+function renderCase(){const b=$('cwb');if(!b)return;let t='';
+ if(B){
+  if(B.done){const max=B.n*30;t=`<h3>⚡ Reto relámpago terminado</h3><p><b>${B.score}</b> puntos (máx. teórico ${max}) · ${B.n-B.miss.length}/${B.n} aciertos</p>`+(B.miss.length?'<h4>Para repasar</h4><ul>'+B.miss.map(id=>`<li><b>${R[id].name}</b>: ${R[id].info.n}</li>`).join('')+'</ul>':'<p>¡Sin errores!</p>')+'<div class="crow"><button data-a="blitz" class="p">Repetir</button><button data-a="pdf">📄 PDF</button><button data-a="exit">Menú</button></div>'}
+  else{t=`<h3>⚡ Reto relámpago ${B.i+1}/${B.n}</h3><p>⏱ <span id="bT">${B.rem}</span> s · ⭐ ${B.score}</p><p><b>¿Qué ritmo es?</b> Observa el monitor.</p>`+B.opts.map((id,k)=>{let c='';if(B.ans!==null){if(id===B.id)c='ok';else if(id===B.ans)c='bad'}return `<button class="opt ${c}" data-a="bz" data-k="${k}" ${B.ans!==null?'disabled':''}>${R[id].name}</button>`}).join('');
+   if(B.ans!==null)t+=`<div class="${B.ans===B.id?'fbg':'fbr'}">${B.ans===B.id?'✔ Correcto':(B.ans==='timeout'?'⌛ Tiempo agotado':'✖ Incorrecto')}. Era <b>${R[B.id].name}</b>: ${R[B.id].info.n}</div>`;
+   t+='<div class="crow"><button data-a="exit">Salir</button></div>'}
+ }else if(!C){
+  t='<h3>Casos clínicos</h3><p>Escenarios con evolución en el monitor. Decide paso a paso; la explicación del trazo queda oculta hasta el final.</p>'+CASES.map((c,i)=>`<div class="case-card" data-a="case" data-k="${i}"><b>${c.title}</b><br><span class="pill">${c.lvl}</span> <span style="color:var(--mut)">${c.steps.length} decisiones</span></div>`).join('')+
+  '<h3 style="margin-top:12px">Más práctica</h3><div class="crow"><button class="p" data-a="rand">🎲 Caso aleatorio</button><button class="p" data-a="blitz">⚡ Reto relámpago (10 ritmos)</button></div><div class="crow"><button data-a="pdf">📄 Exportar reporte PDF</button><button data-a="clr">🗑 Borrar historial ('+HIST.length+')</button></div><p style="color:var(--mut)">El modo quiz de la tarjeta de identificación sigue disponible para práctica libre. Material educativo; seguir el protocolo local.</p>'
+ }else if(C.done){const cs=CASES[C.i],pc=Math.round(100*C.score/C.max),s=Math.floor((Date.now()-C.t0)/1000);
+  t=`<h3>Caso completado</h3><p><b>${cs.title}</b></p><p>⭐ ${C.score}/${C.max} (${pc} %) · ⏱ ${Math.floor(s/60)}:${String(s%60).padStart(2,'0')} · ${pc>=90?'Excelente':pc>=70?'Bien':'Conviene repasar'}</p><h4>Puntos clave</h4><ul>`+cs.steps.map((st,i)=>`<li>${C.first[i]?'✔':'✖'} ${st.o.find(o=>o.ok).fb}</li>`).join('')+`</ul><div class="nar">Ritmo final: <b>${cur.name}</b>. Abre la ventana explicativa para repasarlo.</div><div class="crow"><button class="p" data-a="case" data-k="${C.i}">Repetir</button><button data-a="pdf">📄 PDF</button><button data-a="exit">Menú</button></div>`
+ }else{const cs=CASES[C.i],st=cs.steps[C.s];if(!C.ord)C.ord=shuf(st.o.map((_,i)=>i));
+  t=`<div><b>${cs.title}</b> <span class="pill">${cs.lvl}</span><div style="margin-top:4px">⏱ <span id="cT">0:00</span> · ⭐ ${C.score}/${C.max}</div></div><div class="nar">${cs.dispatch}</div>`+C.log.map(l=>`<div class="nar">${l}</div>`).join('')+
+  `<h4>Decisión ${C.s+1}/${cs.steps.length}</h4><p><b>${st.q}</b></p>`+(C.hint?`<p style="color:var(--yel)">💡 ${st.h}</p>`:'')+
+  C.ord.map(k=>{const o=st.o[k];const c=C.solved===k?'ok':C.wrong.includes(k)?'bad':'';return `<button class="opt ${c}" data-a="opt" data-k="${k}" ${C.solved!==null||C.wrong.includes(k)?'disabled':''}>${o.t}</button>`}).join('')+
+  (C.fb?`<div class="${C.fb.ok?'fbg':'fbr'}">${C.fb.ok?'✔ ':'✖ '}${C.fb.t}</div>`:'')+
+  `<div class="crow"><button data-a="ecg">📋 ECG 12 derivaciones</button><button data-a="hint">💡 Pista (−2 pts)</button>`+(C.solved!==null?`<button class="p" data-a="next">${C.s+1>=cs.steps.length?'Finalizar':'Continuar ▶'}</button>`:'')+`<button data-a="exit">Salir</button></div>`}
+ b.innerHTML=t}
+$('cwb').onclick=e=>{const el=e.target.closest('[data-a]');if(!el||el.disabled)return;const a=el.dataset.a,k=+el.dataset.k;
+ if(a==='case')startCase(k);else if(a==='rand')startCase(Math.floor(Math.random()*CASES.length));else if(a==='blitz')startBlitz();
+ else if(a==='opt')pickOpt(k);else if(a==='bz')answerBlitz(B.opts[k]);else if(a==='next')nextStep();else if(a==='exit')exitPractice();
+ else if(a==='pdf')exportPDF();else if(a==='clr'){HIST=[];localStorage.removeItem('cm-hist');renderCase();toast('Historial borrado')}else if(a==='hint'){C.hint=true;renderCase()}else if(a==='ecg'){$('terr').value=S.terr;ecg12();$('ov').classList.add('on')}};
+
+// Organización v1.0
+(function(){
+ const cards=[...document.querySelectorAll('.panels>.card')],names=['🫀 Ritmo','🩺 Vitales','⚡ Terapia','🔎 Identificar'],tabs=$('dtabs');
+ cards.forEach((c,i)=>{const b=document.createElement('button');b.textContent=names[i];b.onclick=()=>show(i);tabs.appendChild(b)});
+ function show(i){cards.forEach((c,j)=>c.classList.toggle('on',i===j));[...tabs.children].forEach((b,j)=>b.classList.toggle('on',i===j));localStorage.setItem('cm-tab',i)}
+ show(+localStorage.getItem('cm-tab')||0);
+ $('bCase').textContent='🩺 Casos';$('bEx').textContent='📖 Explicar trazo';$('b12').textContent='📋 ECG 12 deriv.';$('bBP').textContent='Medir PANI';
+ const tb=$('tb'),grp=ids=>{const d=document.createElement('div');d.className='tg';ids.forEach(id=>{const b=$(id);b.removeAttribute('style');d.appendChild(b)});tb.appendChild(d)};
+ grp(['bCase','bEx','b12']);grp(['bBP','bSil','bFrz']);grp(['bSync','bShock']);
+ document.querySelectorAll('.g2').forEach(g=>{if(!g.children.length)g.remove()});
+ const th=$('theme');th.previousElementSibling.remove();$('themeSlot').appendChild(th);
+ const gd=$('gd');$('bGuide').onclick=()=>gd.classList.add('on');$('gdX').onclick=()=>{gd.classList.remove('on');localStorage.setItem('cm-seen','1')};
+ gd.onclick=e=>{if(e.target===gd)$('gdX').click()};
+ if(!localStorage.getItem('cm-seen'))gd.classList.add('on');
+ document.addEventListener('keydown',e=>{if(/INPUT|SELECT|TEXTAREA|BUTTON/.test(e.target.tagName))return;
+  if(e.code==='Space'){e.preventDefault();$('bFrz').click()}else if(e.key==='?'||e.key==='h'||e.key==='H')$('bGuide').click()});
+})();
+
+Object.assign(EXP,{
+sarr:{w:'La frecuencia del nodo sinusal varía con la respiración por cambios del tono vagal: se acelera al inspirar y se enlentece al espirar. La secuencia P-QRS-T es normal.',c:'Variante normal en niños y jóvenes.',m:'No requiere tratamiento.'},
+spause:{w:'El nodo sinusal deja de descargar por un tiempo. Falta la onda P y el QRS correspondiente, lo que crea una pausa que no es múltiplo del intervalo basal. Si la pausa es larga, puede aparecer un latido de escape.',c:'Enfermedad del nodo sinusal, fármacos, hipervagotonía, isquemia.',m:'Si hay síncope o hipoperfusión: monitorizar, atropina o marcapasos transcutáneo según protocolo y traslado.'},
+pac:{w:'Un foco auricular ectópico descarga antes del siguiente latido sinusal. La P prematura tiene forma distinta y el QRS suele ser estrecho porque el ventrículo se activa por la vía normal. El nodo sinusal se reinicia, por eso la pausa no es compensadora.',c:'Cafeína, estrés, alcohol, hipertiroidismo, enfermedad pulmonar.',m:'Generalmente benigno: reducir estimulantes. Valorar si son muy frecuentes o preceden a FA.'},
+atach:{w:'Un foco auricular ectópico dispara de forma rápida y regular. Las P tienen forma distinta a la sinusal y el nodo AV las conduce a los ventrículos.',c:'Intoxicación digitálica, EPOC, cardiopatía estructural.',m:'Valorar estabilidad y causa. Inestable: cardioversión sincronizada; estable: control por indicación médica.'},
+mat:{w:'Varios focos auriculares compiten por activar al corazón; por eso hay P de al menos tres formas, PR variable y R-R irregular. Se asocia a hipoxia e hiperinsuflación pulmonar.',c:'EPOC, insuficiencia respiratoria, hipoxia, teofilina, hipopotasemia.',m:'Tratar la causa respiratoria: oxígeno controlado y broncodilatadores. La cardioversión no es eficaz.'},
+flut2:{w:'La macrorreentrada auricular gira a ~300/min y el nodo AV deja pasar uno de cada dos impulsos, por lo que la frecuencia ventricular queda fija en ~150/min. Las ondas F pueden esconderse en el QRS y la T.',c:'EPOC, insuficiencia cardiaca, postoperatorio, TEP.',m:'Estable: control de frecuencia por indicación médica y traslado. Inestable: cardioversión sincronizada con baja energía.'},
+avb21:{w:'Cada segunda P no conduce, así que hay dos ondas P por cada QRS. Con solo un latido conducido, no se puede distinguir si es Mobitz I o II sin observar el PR y el QRS.',c:'IAM inferior, fármacos, fibrosis, tono vagal.',m:'Si es sintomático o con QRS ancho: preparar marcapasos transcutáneo y traslado monitorizado.'},
+lbbb:{w:'El impulso no baja por la rama izquierda y el ventrículo izquierdo se activa tarde, de célula a célula desde el derecho. El QRS se ensancha y la repolarización es discordante.',c:'Cardiopatía isquémica, hipertensión, miocardiopatía, estenosis aórtica.',m:'En dolor torácico no descartar infarto: ASA, ECG seriados, criterios de Sgarbossa y comparar con ECG previos.'},
+rbbb:{w:'El impulso no baja por la rama derecha y el ventrículo derecho se activa tarde. Eso produce una segunda R (R prima) en V1 y una S empastada en las derivaciones laterales.',c:'Normal en algunas personas, TEP, cardiopatías congénitas, isquemia.',m:'Sin tratamiento específico; interpretar en contexto clínico.'},
+wpw:{w:'Una vía accesoria conecta aurículas y ventrículos y activa parte del ventrículo antes que la vía normal. Esto acorta el PR y produce la onda delta que ensancha el QRS.',c:'Vía accesoria congénita (síndrome de Wolff-Parkinson-White).',m:'Si hay FA rápida con QRS ancho: evitar adenosina, verapamilo, diltiazem, betabloqueantes y digoxina; cardioversión si es inestable.'},
+nsvt:{w:'Un foco o circuito ventricular dispara breves salvas rápidas (3 o más latidos, menos de 30 s) y luego vuelve el ritmo sinusal.',c:'Miocardiopatía, isquemia, hipopotasemia, hipomagnesemia, fármacos.',m:'Asintomática: monitorizar y corregir electrolitos. Si se prolonga o hay inestabilidad: cardioversión sincronizada.'},
+trig:{w:'Cada tercer latido es una ESV acoplada: dos latidos normales y uno ectópico. El ciclo se repite de forma predecible.',c:'Estimulantes, hipopotasemia, isquemia, cardiopatía estructural.',m:'Tratar la causa y observar; vigilar si aparecen salvas o R sobre T.'},
+ivr:{w:'Un foco ventricular supera al nodo sinusal con frecuencia entre 50 y 110. Se ve QRS ancho, regular y sin P relacionada.',c:'Reperfusión tras IAM, intoxicación digitálica, cardiopatía.',m:'Suele ser benigno y autolimitado: observar. Tratar solo si hay inestabilidad.'},
+vesc:{w:'Si fallan los marcapasos superiores, un foco ventricular toma el control a 20–40/min. Por activarse de célula a célula, el QRS es ancho.',c:'Bloqueo AV completo, fallo del nodo sinusal, fármacos.',m:'Bradicardia inestable: marcapasos transcutáneo, atropina o catecolaminas como puente y traslado.'},
+agonal:{w:'Complejos anchos, lentos e irregulares generados por el miocardio agotado al final del paro. No hay contracción efectiva ni pulso.',c:'Fase terminal de cualquier paro.',m:'Se maneja como paro cardiaco no desfibrilable: RCP, adrenalina y búsqueda de causas reversibles, salvo directivas de no reanimación.'},
+isch:{w:'La isquemia subendocárdica deprime el ST (horizontal o descendente) y puede invertir la T, sobre todo en V3–V6 y derivaciones laterales.',c:'Síndrome coronario agudo sin elevación del ST, angina, taquicardia con demanda alta.',m:'Aspirina, oxígeno solo si hipoxemia, ECG seriados, nitroglicerina si la PA lo permite y traslado a un centro con cardiología.'},
+hyperk:{w:'El exceso de potasio acelera la repolarización, por eso la T se vuelve picuda y simétrica. Luego la P se aplana, el PR y el QRS se alargan y puede derivar en onda sinusoidal.',c:'Insuficiencia renal, diálisis omitida, rabdomiólisis, IECA y diuréticos ahorradores de potasio.',m:'Calcio IV para estabilizar la membrana, salbutamol nebulizado, bicarbonato si hay acidosis y traslado para tratamiento definitivo.'},
+pericard:{w:'La inflamación del epicardio produce una corriente de lesión difusa. El ST se eleva de forma cóncava en casi todas las derivaciones y el PR desciende.',c:'Viral, postinfarto, autoinmune, urémica.',m:'Monitorizar, analgesia según protocolo y traslado. No administrar fibrinolíticos; vigilar signos de taponamiento.'},
+lqt:{w:'La repolarización ventricular es prolongada. En el trazo, la T aparece más tarde y el QT se alarga, lo que facilita los pospotenciales que desencadenan torsades.',c:'Fármacos, hipopotasemia, hipomagnesemia, hipocalcemia, QT largo congénito.',m:'Suspender fármacos causales, corregir electrolitos y vigilar ritmo ventricular.'},
+hypoth:{w:'El frío retrasa la conducción y la repolarización: bradicardia, intervalos largos y una melladura tras el QRS (onda J de Osborn). El temblor causa artefacto en la línea base.',c:'Exposición al frío, inmersión, intoxicación, hipotiroidismo.',m:'Manipular con delicadeza, retirar ropa mojada, aislar y recalentar. Comprobar el pulso durante más tiempo; en paro, seguir el protocolo de hipotermia.'}});
+
+// Móvil / tablet
+(function(){
+ const mob=()=>matchMedia('(max-width:700px)').matches;
+ $('bEx').addEventListener('click',()=>{if(mob())$('cw').classList.remove('on')});
+ $('bCase').addEventListener('click',()=>{if(mob())$('exw').classList.remove('on')});
+ const dev=document.querySelector('.device'),fs=$('bFs');
+ if(!document.fullscreenEnabled)fs.style.display='none';
+ fs.onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else dev.requestFullscreen().catch(()=>toast('Pantalla completa no disponible'))};
+ let wl=null;const lock=async()=>{try{if('wakeLock' in navigator&&!wl){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>wl=null)}}catch(e){}};
+ document.addEventListener('pointerdown',lock,{once:true});
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&!wl&&AC)lock()});
+})();
+
+// Reporte PDF
+const VERSION='1.0';
+let HIST=[];try{HIST=JSON.parse(localStorage.getItem('cm-hist')||'[]')}catch(e){}
+function histAdd(e){e.t=Date.now();HIST.push(e);HIST=HIST.slice(-100);try{localStorage.setItem('cm-hist',JSON.stringify(HIST))}catch(x){}}
+class MiniPDF{
+ constructor(meas){this.W=595.28;this.H=841.89;this.M=40;this.cw=this.W-80;this.meas=meas;this.pages=[];this.imgs=[];this.newPage()}
+ newPage(){this.c=[];this.pages.push(this.c);this.y=56}
+ clean(s){const sub={'₂':'2','→':'->','✔':'OK','✖':'X','≥':'>=','≤':'<=','≈':'~','–':'-','—':'-','•':'-','‘':"'",'’':"'",'“':'"','”':'"','…':'...','×':'x','⭐':'','⏱':''};let o='';for(const ch of String(s)){if(sub[ch]!==undefined){o+=sub[ch];continue}const c=ch.codePointAt(0);if(c===10){o+='\n';continue}if(c<32||c>255)continue;o+=ch}return o}
+ esc(s){return s.replace(/[\\()]/g,'\\$&').replace(/[\u0080-\u00ff]/g,c=>'\\'+c.charCodeAt(0).toString(8).padStart(3,'0'))}
+ wrap(s,w,size,bold){const out=[];for(const para of this.clean(s).split('\n')){let line='';for(const word of para.split(' ')){const t=line?line+' '+word:word;if(line&&this.meas(t,size,bold)>w){out.push(line);line=word}else line=t}out.push(line)}return out}
+ room(hh){if(this.y+hh>this.H-50)this.newPage()}
+ raw(x,y,s,size,bold,col){this.c.push(`BT /F${bold?2:1} ${size} Tf ${col.join(' ')} rg ${x.toFixed(2)} ${(this.H-y-size).toFixed(2)} Td (${this.esc(s)}) Tj ET`)}
+ para(s,o={}){const size=o.size||10,bold=o.bold,col=o.color||[0,0,0],x=this.M+(o.indent||0),lh=size*1.38;for(const ln of this.wrap(s,this.cw-(o.indent||0),size,bold)){this.room(lh);this.raw(x,this.y,ln,size,bold,col);this.y+=lh}this.y+=o.after===undefined?4:o.after}
+ head(s){this.y+=8;this.room(30);this.para(s,{size:13,bold:1,color:[.1,.3,.7],after:2});this.line(this.M,this.y,this.W-this.M,this.y,[.1,.3,.7]);this.y+=6}
+ line(x1,y1,x2,y2,col){this.c.push(`${col.join(' ')} RG 0.6 w ${x1.toFixed(2)} ${(this.H-y1).toFixed(2)} m ${x2.toFixed(2)} ${(this.H-y2).toFixed(2)} l S`)}
+ fill(x,y,w,hh,col){this.c.push(`${col.join(' ')} rg ${x.toFixed(2)} ${(this.H-y-hh).toFixed(2)} ${w.toFixed(2)} ${hh.toFixed(2)} re f`)}
+ image(url,pw,ph,w){const bin=atob(url.split(',')[1]);this.imgs.push({bin,w:pw,h:ph});const i=this.imgs.length-1,hh=ph*w/pw;this.room(hh);this.c.push(`q ${w.toFixed(2)} 0 0 ${hh.toFixed(2)} ${this.M} ${(this.H-this.y-hh).toFixed(2)} cm /Im${i} Do Q`);this.y+=hh+6}
+ table(rows,widths,o={}){const size=o.size||9,lh=size*1.35;rows.forEach((r,ri)=>{const head=o.head&&ri===0;const cells=r.map((t,i)=>this.wrap(t,widths[i]-8,size,head));const nl=Math.max(...cells.map(c=>c.length)),rh=nl*lh+6;this.room(rh);
+  if(head)this.fill(this.M,this.y,this.cw,rh,[.86,.91,.98]);else if(ri%2===0)this.fill(this.M,this.y,this.cw,rh,[.96,.97,.98]);
+  let x=this.M;cells.forEach((c,i)=>{c.forEach((ln,k)=>this.raw(x+4,this.y+3+k*lh,ln,size,head||(o.boldFirst&&i===0),[0,0,0]));x+=widths[i]});this.line(this.M,this.y+rh,this.M+this.cw,this.y+rh,[.8,.8,.8]);this.y+=rh});this.y+=6}
+ build(){const n=this.pages.length;this.pages.forEach((c,i)=>{this.c=c;this.raw(this.M,this.H-34,`CardioMonitor PH-12 v${VERSION} - Reporte de simulación educativa - Página ${i+1} de ${n}`,8,0,[.4,.4,.4])});
+  let out='%PDF-1.4\n',off=[];const add=(k,body)=>{off[k]=out.length;out+=`${k} 0 obj\n${body}\nendobj\n`};
+  const ni=this.imgs.length,base=5+ni;add(1,'<< /Type /Catalog /Pages 2 0 R >>');
+  add(2,`<< /Type /Pages /Kids [${this.pages.map((_,i)=>`${base+2*i+1} 0 R`).join(' ')}] /Count ${n} >>`);
+  add(3,'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');add(4,'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+  this.imgs.forEach((im,i)=>add(5+i,`<< /Type /XObject /Subtype /Image /Width ${im.w} /Height ${im.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${im.bin.length} >>\nstream\n${im.bin}\nendstream`));
+  const xo=this.imgs.map((_,i)=>`/Im${i} ${5+i} 0 R`).join(' ');
+  this.pages.forEach((c,i)=>{const s=c.join('\n');add(base+2*i,`<< /Length ${s.length} >>\nstream\n${s}\nendstream`);add(base+2*i+1,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${this.W} ${this.H}] /Contents ${base+2*i} 0 R /Resources << /Font << /F1 3 0 R /F2 4 0 R >> /XObject << ${xo} >> >> >>`)});
+  const info=base+2*n;add(info,`<< /Title (Reporte CardioMonitor PH-12) /Producer (CardioMonitor PH-12 v${VERSION}) >>`);
+  const xr=out.length,tot=info+1;out+=`xref\n0 ${tot}\n0000000000 65535 f \n`;for(let k=1;k<tot;k++)out+=String(off[k]).padStart(10,'0')+' 00000 n \n';
+  out+=`trailer\n<< /Size ${tot} /Root 1 0 R /Info ${info} 0 R >>\nstartxref\n${xr}\n%%EOF`;
+  const u=new Uint8Array(out.length);for(let i=0;i<out.length;i++)u[i]=out.charCodeAt(i)&255;return u}
+}
+function snapMonitor(){
+ const cs=getComputedStyle(document.documentElement),V=n=>cs.getPropertyValue(n).trim(),W=1100,Hh=560,cv=document.createElement('canvas');cv.width=W;cv.height=Hh;const x=cv.getContext('2d');
+ x.fillStyle=V('--screen');x.fillRect(0,0,W,Hh);x.strokeStyle=V('--grid2');x.lineWidth=1;
+ for(let i=0;i<=820;i+=20){x.beginPath();x.moveTo(i,0);x.lineTo(i,Hh);x.stroke()}for(let j=0;j<=Hh;j+=20){x.beginPath();x.moveTo(0,j);x.lineTo(820,j);x.stroke()}
+ [['c1',0,300,'II'],['c2',300,130,'PLETH'],['c3',430,130,'CO2']].forEach(([id,y,hh,lb])=>{x.drawImage($(id),0,y,820,hh);x.fillStyle=V('--mut');x.font='bold 14px sans-serif';x.fillText(id==='c1'?S.lead:lb,10,y+18)});
+ x.fillStyle=V('--text');x.font='bold 16px sans-serif';x.fillText('CARDIOMONITOR PH-12',840,26);
+ const items=[['FC / HR',$('vHR').textContent,'--ecg',64],['SpO2',$('vSP').textContent,'--spo2',44],['PANI',$('vBP').textContent,'--nibp',40],['EtCO2',$('vCO').textContent,'--co2',40],['FR',$('vRR').textContent,'--rr',40]];
+ let y=70;items.forEach(([l,v,c,sz])=>{x.fillStyle=V(c);x.font='bold 14px sans-serif';x.fillText(l,840,y);x.font='bold '+sz+'px monospace';x.fillText(v,840,y+sz+4);y+=sz+44});
+ return cv}
+function exportPDF(){
+ try{
+  const m=document.createElement('canvas').getContext('2d'),meas=(t,s,b)=>{m.font=(b?'bold ':'')+s+'px Helvetica, Arial, sans-serif';return m.measureText(t).width};
+  const pdf=new MiniPDF(meas),now=new Date(),hidden=(quiz&&!revealed)||caseLock;
+  pdf.para('Reporte de simulación - CardioMonitor PH-12',{size:20,bold:1,color:[.1,.2,.5],after:2});
+  pdf.para(`Versión ${VERSION} · Generado el ${now.toLocaleString('es')} · Uso educativo`,{size:10,color:[.35,.35,.35],after:6});
+  pdf.head('1. Estado del monitor');
+  const al=$('alarm').textContent.trim();
+  pdf.table([['Parámetro','Valor'],['Paciente','Adulto (simulado)'],['Ritmo',hidden?'Oculto (práctica en curso)':cur.name],['Frecuencia cardiaca',$('vHR').textContent+' lpm'],['SpO2',$('vSP').textContent+' %'],['PANI',$('vBP').textContent+' mmHg '+$('vMAP').textContent],['EtCO2 / FR',$('vCO').textContent+' mmHg / '+$('vRR').textContent+' rpm'],['Derivación / velocidad / ganancia',S.lead+' / '+S.speed+' mm/s / x'+S.gain],['Alarma activa',al||'Ninguna']],[190,pdf.cw-190],{head:1,boldFirst:1});
+  const sm=snapMonitor();pdf.room(260);pdf.image(sm.toDataURL('image/jpeg',.9),sm.width,sm.height,pdf.cw);
+  pdf.head('2. ECG de 12 derivaciones');ecg12();const c12=$('c12');pdf.image(c12.toDataURL('image/jpeg',.92),c12.width,c12.height,pdf.cw);
+  pdf.head('3. Características del ritmo');
+  if(hidden)pdf.para('La información del ritmo está oculta porque hay una práctica en curso (quiz o caso). Termine la actividad y vuelva a exportar para incluirla.',{color:[.5,.3,0]});
+  else{const i=cur.info,e=EXP[cur.id];pdf.para(cur.name,{bold:1,size:12});
+   pdf.table([['Variable','Hallazgo'],['Regularidad',i.reg],['Frecuencia',i.rate],['Onda P',i.p],['Intervalo PR',i.pr],['QRS',i.q],['Clave',i.n],['Desfibrilable',cur.shock?'Sí':(cur.shockSync?'Cardioversión sincronizada':'No')]],[130,pdf.cw-130],{head:1,boldFirst:1});
+   pdf.para('Por qué se ve así',{bold:1,color:[.1,.3,.7]});pdf.para(e.w);pdf.para('Causas frecuentes',{bold:1,color:[.1,.3,.7]});pdf.para(e.c);pdf.para('Abordaje prehospitalario (resumen)',{bold:1,color:[.1,.3,.7]});pdf.para(e.m)}
+  pdf.head('4. Historial de práctica');
+  const hs=HIST.slice().reverse();
+  if(!hs.length)pdf.para('Sin actividades registradas.');
+  else{const avg=Math.round(hs.reduce((a,x)=>a+100*x.score/x.max,0)/hs.length);
+   pdf.para(`${hs.length} actividades registradas · Promedio ${avg} %`+(score[1]?` · Quiz de ritmos: ${score[0]}/${score[1]} aciertos`:''));
+   pdf.table([['Fecha','Tipo','Actividad','Puntaje','%','Tiempo']].concat(hs.slice(0,30).map(x=>[new Date(x.t).toLocaleString('es'),x.type,x.name,x.score+'/'+x.max,Math.round(100*x.score/x.max)+' %',Math.floor(x.time/60)+':'+String(x.time%60).padStart(2,'0')])),[100,75,185,55,35,65],{head:1,size:8});
+   const last=hs.find(x=>x.det&&x.det.length);if(last){pdf.para('Detalle de la última actividad: '+last.name,{bold:1,color:[.1,.3,.7]});last.det.forEach(d=>pdf.para('- '+d,{indent:8,size:9,after:1}))}}
+  pdf.head('Aviso');pdf.para('Este reporte proviene de un simulador educativo. Las morfologías son sintéticas y las conductas son un resumen basado en guías generales. No sustituye la formación ni los protocolos locales, ni debe usarse para decisiones clínicas reales.',{size:9,color:[.35,.35,.35]});
+  const bytes=pdf.build(),blob=new Blob([bytes],{type:'application/pdf'}),url=URL.createObjectURL(blob),fn='reporte_cardiomonitor_'+now.toISOString().slice(0,16).replace(/[-:T]/g,'')+'.pdf';
+  const a=document.createElement('a');a.href=url;a.download=fn;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),20000);toast('PDF generado: '+fn);
+ }catch(err){console.error(err);toast('No se pudo generar el PDF')}
+}
+(function(){const bp=document.createElement('button');bp.id='bPdf';bp.textContent='📄 Reporte PDF';document.querySelectorAll('#tb .tg')[1].appendChild(bp);bp.onclick=exportPDF})();
+
+// PWA
+(function(){
+ const inst=$('bInstall');let dp=null;
+ const standalone=()=>matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches||navigator.standalone===true;
+ const ios=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+ const ins=$('ins');$('insX').onclick=()=>ins.classList.remove('on');ins.onclick=e=>{if(e.target===ins)ins.classList.remove('on')};
+ function help(){$('insBody').innerHTML=ios?'<ol><li>Abre esta página en <b>Safari</b>.</li><li>Toca el botón <b>Compartir</b> (cuadrado con flecha).</li><li>Elige <b>Añadir a pantalla de inicio</b> y confirma.</li></ol>':'<ol><li>En <b>Chrome / Edge</b> (escritorio o Android): abre el menú ⋮ y elige <b>Instalar app</b> o <b>Añadir a pantalla de inicio</b>.</li><li>En <b>Safari (macOS)</b>: Archivo → Añadir al Dock.</li></ol><p style="color:var(--mut)">La instalación requiere abrir la app desde un servidor HTTPS (o localhost).</p>';ins.classList.add('on')}
+ addEventListener('beforeinstallprompt',e=>{e.preventDefault();dp=e;if(!standalone())inst.style.display=''});
+ addEventListener('appinstalled',()=>{dp=null;inst.style.display='none';toast('App instalada')});
+ if(!standalone()&&ios)inst.style.display='';
+ inst.onclick=async()=>{if(dp){dp.prompt();const r=await dp.userChoice;dp=null;if(r.outcome==='accepted')inst.style.display='none'}else help()};
+ const net=$('net'),upNet=()=>{net.style.display=navigator.onLine?'none':''};
+ addEventListener('online',()=>{upNet();toast('Conexión restablecida')});addEventListener('offline',()=>{upNet();toast('Sin conexión: la app sigue funcionando')});upNet();
+ if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
+  const had=!!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js').then(reg=>{
+   const ask=w=>{$('upd').style.display='flex';$('updBtn').onclick=()=>w.postMessage('SKIP_WAITING')};
+   if(reg.waiting&&navigator.serviceWorker.controller)ask(reg.waiting);
+   reg.addEventListener('updatefound',()=>{const w=reg.installing;if(w)w.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller)ask(w)})});
+   setInterval(()=>reg.update().catch(()=>{}),3600000)}).catch(()=>{});
+  let rl=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!had||rl)return;rl=true;location.reload()});
+ }
+ const act=new URLSearchParams(location.search).get('action');
+ if(act)setTimeout(()=>{if(act==='cases')$('bCase').click();else if(act==='ecg12')$('b12').click();else if(act==='blitz'){$('bCase').click();startBlitz()}else if(act==='guide')$('bGuide').click()},500);
+})();
+
+// ECG 12 derivaciones
+function ecg12(){
+ const hr=hrCalc(),bk={q:qrs,p:Ps,s:spikes,next:S.next,pn:S.pn,n:S.n};
+ qrs=[];Ps=[];spikes=[];const T0=simNow+.2;S.next=T0+.3;S.pn=T0;S.n=0;
+ const hz=T0+10.5;if(cur.gen)cur.gen(S,hz);else if(cur.beat)while(S.next<hz)cur.beat(S);
+ const cv=$('c12'),cx=cv.getContext('2d'),W=1040,H=570,K=4;cv.width=W;cv.height=H;
+ cx.fillStyle='#fff8f6';cx.fillRect(0,0,W,H);
+ for(let i=0;i<=W;i+=K){cx.strokeStyle=i%20===0?'rgba(215,70,70,.5)':'rgba(240,130,130,.25)';cx.lineWidth=1;cx.beginPath();cx.moveTo(i+.5,40);cx.lineTo(i+.5,H);cx.stroke()}
+ for(let j=40;j<=H;j+=K){cx.strokeStyle=(j-40)%20===0?'rgba(215,70,70,.5)':'rgba(240,130,130,.25)';cx.beginPath();cx.moveTo(0,j+.5);cx.lineTo(W,j+.5);cx.stroke()}
+ cx.fillStyle='#fff';cx.fillRect(0,0,W,40);cx.fillStyle='#111';cx.font='13px monospace';
+ cx.fillText('ECG 12 DERIVACIONES · Adulto · 25 mm/s · 10 mm/mV · FC '+hr+' lpm · '+new Date().toLocaleString('es')+((!quiz||revealed)&&!caseLock?' · '+cur.name:''),10,25);
+ const lay=[['I','aVR','V1','V4'],['II','aVL','V2','V5'],['III','aVF','V3','V6']];
+ cx.strokeStyle='#111';cx.lineWidth=1.4;cx.lineJoin='round';cx.font='bold 13px monospace';
+ const strip=(k,x0,yc,t0,dur)=>{cx.beginPath();const N=dur*200;for(let i=0;i<=N;i++){const y=yc-ecgLead(t0+i*.005,cur,k)*40,x=x0+i*.5;i?cx.lineTo(x,y):cx.moveTo(x,y)}cx.stroke()};
+ const cal=yc=>{cx.beginPath();cx.moveTo(2,yc);cx.lineTo(6,yc);cx.lineTo(6,yc-40);cx.lineTo(16,yc-40);cx.lineTo(16,yc);cx.lineTo(19,yc);cx.stroke()};
+ lay.forEach((row,r)=>{const yc=40+64+r*128;cal(yc);row.forEach((k,c)=>{const x0=20+c*250;strip(k,x0,yc,T0+c*2.5,2.5);cx.fillText(k,x0+6,yc-42);if(c){cx.beginPath();cx.moveTo(x0,yc-8);cx.lineTo(x0,yc+8);cx.stroke()}})});
+ const yc=40+64+3*128;cal(yc);strip('II',20,yc,T0,10);cx.fillText('II · ritmo',26,yc-42);
+ qrs=bk.q;Ps=bk.p;spikes=bk.s;S.next=bk.next;S.pn=bk.pn;S.n=bk.n;
+}
+$('b12').onclick=()=>{$('terr').value=S.terr;ecg12();$('ov').classList.add('on')};
+$('b12n').onclick=ecg12;$('b12x').onclick=()=>$('ov').classList.remove('on');
+$('terr').onchange=e=>{S.terr=e.target.value;ecg12()};
+$('b12d').onclick=()=>{const a=document.createElement('a');a.href=$('c12').toDataURL('image/png');a.download='ecg12_'+Date.now()+'.png';a.click()};
+$('ov').onclick=e=>{if(e.target.id==='ov')$('ov').classList.remove('on')};
+// Bucle
+let last=performance.now();
+function loop(now){
+ let dt=Math.min(.1,(now-last)/1000);last=now;
+ if(!frozen){simNow+=dt;
+  const h=simNow+1.2;
+  if(cur.gen)cur.gen(S,h);else if(cur.beat)while(S.next<h)cur.beat(S);
+  qrs=qrs.filter(q=>q.t>simNow-2.5);Ps=Ps.filter(p=>p.t>simNow-2.5);spikes=spikes.filter(s=>s>simNow-2.5);
+  trs.forEach(t=>t.step());
+  for(const q of qrs){if(!q.beeped&&q.t<=simNow){q.beeped=true;if(beepOn)qrsBeep()}}
+ }
+ if(now-lastUI>250){lastUI=now;updateUI();$('clk').textContent=new Date().toLocaleTimeString('es')}
+ requestAnimationFrame(loop);
+}
+S={gain:1,noise:8,speed:25,lead:'II',terr:'inf',spo2:98,sys:120,dia:80,rrate:16,etco2:38,E:150,hr:75,next:0,pn:0,n:0};
+cur=R.nsr;mkTraces();theme();setRhythm('nsr');
+let rzT;addEventListener('resize',()=>{clearTimeout(rzT);rzT=setTimeout(()=>trs.forEach(t=>t.chk()),150)});
+requestAnimationFrame(loop);
+</script>
+</body></html>
